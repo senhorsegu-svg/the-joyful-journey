@@ -213,12 +213,16 @@ export function simulateMinute(sim: MatchSim): MatchSim {
     events: sim.events,
   };
 
-  const atkTeam = attackerKey === "home" ? home : away;
-  const defTeam = attackerKey === "home" ? away : home;
+  // ---- chances do minuto: cada lado pode chegar, ponderado pela posse ----
+  for (const key of ["home", "away"] as const) {
+    const atkTeam = key === "home" ? home : away;
+    const defTeam = key === "home" ? away : home;
+    const own = key === "home" ? share : 100 - share;
+    const counter = counterBonus(atkTeam.posture, defTeam.posture);
+    // contra-ataque contra time aberto gera mais chegadas limpas
+    const pressure = (0.055 + own / 900) * (counter > 0 ? 2.1 : 1);
+    if (Math.random() >= pressure) continue;
 
-  // chance de chegada ao ataque naquele minuto
-  const pressure = 0.2 + (attackerKey === "home" ? share : 100 - share) / 380;
-  if (Math.random() < pressure) {
     const finisherPool = atkTeam.starters.filter((p) => p.group === "ATK" || p.group === "MID");
     const finisher =
       finisherPool.sort((a, b) => eff(b.finishing, b.stamina) - eff(a.finishing, a.stamina))[
@@ -228,36 +232,32 @@ export function simulateMinute(sim: MatchSim): MatchSim {
     const attackPower =
       eff(finisher.finishing, finisher.stamina) +
       POSTURE[atkTeam.posture].atk +
-      counterBonus(atkTeam.posture, defTeam.posture) +
+      counter +
       rng(1, 25);
 
     const gk = keeper(defTeam);
     const defensePower =
       eff(gk ? gk.defending : 45, gk ? gk.stamina : 100) +
-      avgBy(defTeam, ["DEF"], (p) => p.defending) * 0.45 +
-      6 + // organização defensiva do bloco
+      avgBy(defTeam, ["DEF"], (p) => p.defending) * 0.4 +
+      4 + // organização defensiva do bloco
       POSTURE[defTeam.posture].def +
       rng(1, 25);
 
     const move = MOVES[Math.floor(Math.random() * MOVES.length)]!;
     const buildup = BUILDUP[atkTeam.posture];
-    next.shots[attackerKey] += 1;
+    next.shots[key] += 1;
+    next.ballZone = key === "home" ? "away-third" : "home-third";
 
     if (attackPower > defensePower) {
-      next.score[attackerKey] += 1;
+      next.score[key] += 1;
       events.push(
-        evt(
-          minute,
-          attackerKey,
-          "gol",
-          `${buildup}! ${finisher.name} solta o ${move}... GOL do ${atkTeam.name}!`,
-        ),
+        evt(minute, key, "gol", `${buildup}! ${finisher.name} solta o ${move}... GOL do ${atkTeam.name}!`),
       );
     } else if (defensePower - attackPower <= 6) {
       events.push(
         evt(
           minute,
-          attackerKey,
+          key,
           "defesa",
           `${buildup}. ${finisher.name} tenta o ${move}, mas ${gk?.name ?? "o goleiro"} salva — DEFESAÇA!`,
         ),
@@ -266,13 +266,14 @@ export function simulateMinute(sim: MatchSim): MatchSim {
       events.push(
         evt(
           minute,
-          attackerKey,
+          key,
           "falta",
           `${buildup}, porém a defesa do ${defTeam.name} intercepta e o árbitro marca a falta.`,
         ),
       );
     }
   }
+
 
   if (minute === 45) events.push(evt(minute, "neutral", "info", "Fim do primeiro tempo."));
   if (minute >= 90) {
