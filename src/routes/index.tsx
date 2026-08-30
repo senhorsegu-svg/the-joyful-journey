@@ -43,15 +43,8 @@ const POSTURES: { value: Posture; label: string }[] = [
   { value: "pressao-alta", label: "Pressão alta" },
 ];
 
-const TIER_STYLE: Record<Player["tier"], string> = {
-  base: "bg-muted text-muted-foreground",
-  medio: "bg-secondary text-secondary-foreground",
-  craque: "bg-primary text-primary-foreground",
-};
-
 function ClubPage() {
   const [save, setSave] = useGame();
-  const [lastScout, setLastScout] = useState<string | null>(null);
 
   if (!save) {
     return (
@@ -71,6 +64,7 @@ function ClubPage() {
   return (
     <main className="min-h-screen bg-background px-4 py-8 md:px-8">
       <div className="mx-auto max-w-6xl space-y-6">
+        <GameNav />
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-xs uppercase tracking-[0.3em] text-muted-foreground">Football NFT</p>
