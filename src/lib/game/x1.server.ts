@@ -3,7 +3,10 @@
 // (MVP: registro em memória do worker. Em produção: Durable Object por match_id.)
 
 import { createMatch, simulateMinute, type LiveMatchState } from "./engine";
-import type { Club, MatchEvent, Posture, Tactic } from "./types";
+import type { Club, Posture, Tactic } from "./types";
+import type { X1Command, X1PublicState } from "./x1.types";
+
+export type { X1Command, X1PublicState };
 
 export const MINUTE_MS = 400;
 export const COMMAND_COOLDOWN_MS = 800;
@@ -18,12 +21,6 @@ export const POSTURES: readonly Posture[] = [
   "pressao-alta",
 ];
 export const FORMATIONS: readonly Tactic["formation"][] = ["4-4-2", "4-3-3", "5-3-2", "3-5-2"];
-
-export type X1Command =
-  | { type: "SET_POSTURE"; posture: Posture }
-  | { type: "SET_FORMATION"; formation: Tactic["formation"] }
-  | { type: "SET_INTENSITY"; intensity: number }
-  | { type: "SUBSTITUTE"; outPlayerId: string; inPlayerId: string };
 
 interface Runtime {
   id: string;
@@ -43,20 +40,6 @@ interface Runtime {
 const matches = new Map<string, Runtime>();
 
 /** View pública: sem seed, sem elencos, sem nada que permita prever a simulação. */
-export interface X1PublicState {
-  matchId: string;
-  seq: number;
-  minute: number;
-  finished: boolean;
-  home: { name: string; score: number; shots: number; possession: number };
-  away: { name: string; score: number; shots: number; possession: number };
-  events: MatchEvent[];
-  tactic: Tactic;
-  substitutionsUsed: number;
-  stake: number;
-  settlement: { result: "win" | "loss" | "draw"; payout: number; fee: number } | null;
-}
-
 function publicState(rt: Runtime): X1PublicState {
   return {
     matchId: rt.id,
