@@ -87,7 +87,7 @@ function X1Page() {
   useEffect(() => {
     if (phase !== "searching" || !save) return;
     const id = window.setTimeout(() => {
-      const opponent = matchmake(sectorStrength(save.club.squad).overall);
+      const opponent = matchmake(clubStrength(save.club));
       setHome(save.club);
       setAway(opponent);
       setMatch(createMatch(save.club, opponent));
