@@ -127,7 +127,7 @@ function chanceProbability(
   // contra-ataque converte pouca posse em chance mais limpa
   const possFactor =
     attacker.tactic.posture === "contra-ataque" ? 0.7 + (1 - possession / 100) * 0.6 : 0.6 + (possession / 100) * 0.8;
-  return Math.max(0.01, Math.min(0.2, ratio * 0.13 * edge * possFactor));
+  return Math.max(0.01, Math.min(0.42, ratio * 0.30 * edge * possFactor));
 }
 
 // ---------------- Duelos individuais ----------------
@@ -181,7 +181,7 @@ function resolveDuels(rng: Rng, attackSquad: Player[], defenceSquad: Player[], t
 
   // Duelo 2: finalização vs goleiro
   const shot = finisher.attributes.finishing * condition(finisher) * rng.jitter(0.25);
-  const save = (keeper ? keeper.attributes.defending * condition(keeper) : 35) * 1.9 * rng.jitter(0.2);
+  const save = (keeper ? keeper.attributes.defending * condition(keeper) : 35) * 2.5 * rng.jitter(0.2);
   const goalChance = Math.max(0.05, Math.min(0.55, shot / (shot + save)));
   const goal = rng.next() < goalChance;
   return { finisher, defender, keeper, beatDefender: true, goal, saved: !goal && rng.next() < 0.6 };
