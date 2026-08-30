@@ -217,7 +217,7 @@ export function simulateMinute(sim: MatchSim): MatchSim {
   const defTeam = attackerKey === "home" ? away : home;
 
   // chance de chegada ao ataque naquele minuto
-  const pressure = 0.1 + (attackerKey === "home" ? share : 100 - share) / 900;
+  const pressure = 0.2 + (attackerKey === "home" ? share : 100 - share) / 380;
   if (Math.random() < pressure) {
     const finisherPool = atkTeam.starters.filter((p) => p.group === "ATK" || p.group === "MID");
     const finisher =
@@ -234,8 +234,8 @@ export function simulateMinute(sim: MatchSim): MatchSim {
     const gk = keeper(defTeam);
     const defensePower =
       eff(gk ? gk.defending : 45, gk ? gk.stamina : 100) +
-      avgBy(defTeam, ["DEF"], (p) => p.defending) * 0.55 +
-      12 + // organização defensiva do bloco
+      avgBy(defTeam, ["DEF"], (p) => p.defending) * 0.45 +
+      6 + // organização defensiva do bloco
       POSTURE[defTeam.posture].def +
       rng(1, 25);
 
