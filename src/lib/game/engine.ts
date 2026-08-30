@@ -70,12 +70,12 @@ function chanceProbability(
   const ratio = off / (off + den);
   const edge = tacticalEdge(attacker.tactic, defender.tactic);
   // ~0.11 base por minuto -> jogos com 4-12 chances por lado
-  return Math.max(0.02, Math.min(0.28, ratio * 0.22 * edge));
+  return Math.max(0.015, Math.min(0.2, ratio * 0.14 * edge));
 }
 
 function conversion(attacker: SectorStrength, defender: SectorStrength) {
-  const p = attacker.attack / (attacker.attack + defender.keeper * 1.35);
-  return Math.max(0.06, Math.min(0.5, p));
+  const p = attacker.attack / (attacker.attack + defender.keeper * 2.6);
+  return Math.max(0.05, Math.min(0.32, p));
 }
 
 export interface SideRuntime {
