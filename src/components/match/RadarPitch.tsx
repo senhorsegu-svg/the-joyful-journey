@@ -20,7 +20,7 @@ export function RadarPitch({ sim }: { sim: MatchSim }) {
         <CardTitle className="text-base">Radar 2D</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
-        <div className="relative h-40 overflow-hidden rounded-lg border border-border bg-primary/10">
+        <div className="relative h-40 overflow-hidden rounded-lg border border-border bg-chart-2/15">
           {/* linhas do campo */}
           <div className="absolute inset-y-0 left-1/2 w-px bg-border" />
           <div className="absolute left-1/2 top-1/2 size-16 -translate-x-1/2 -translate-y-1/2 rounded-full border border-border" />
