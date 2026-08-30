@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { applyMatchWear, createMatch, sectorStrength, tickMinute } from "@/lib/game/engine";
+import { applyMatchWear, createMatch, sectorStrength, tickMinute, type LiveMatchState } from "@/lib/game/engine";
 import { generateOpponent } from "@/lib/game/generator";
 import {
   X1_FEE_RATE,
@@ -73,7 +73,7 @@ function X1Page() {
   const [error, setError] = useState<string | null>(null);
   const [home, setHome] = useState<Club | null>(null);
   const [away, setAway] = useState<Club | null>(null);
-  const [match, setMatch] = useState<MatchState | null>(null);
+  const [match, setMatch] = useState<LiveMatchState | null>(null);
   const [outcome, setOutcome] = useState<{ payout: number; fee: number; result: string } | null>(null);
   const settledRef = useRef(false);
 
@@ -96,7 +96,7 @@ function X1Page() {
     return () => window.clearTimeout(id);
   }, [phase, save]);
 
-  const aiAdjust = useCallback((opponent: Club, state: MatchState): Club => {
+  const aiAdjust = useCallback((opponent: Club, state: LiveMatchState): Club => {
     if (state.minute < 55) return opponent;
     const diff = state.away.score - state.home.score;
     const posture: Posture = diff < 0 ? "ofensivo" : diff > 0 ? "retranca" : opponent.tactic.posture;

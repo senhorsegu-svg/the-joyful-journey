@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
-import { applyMatchWear, createMatch, sectorStrength, tickMinute } from "@/lib/game/engine";
+import { applyMatchWear, createMatch, sectorStrength, tickMinute, type LiveMatchState } from "@/lib/game/engine";
 import { generateOpponent } from "@/lib/game/generator";
 import { useGame } from "@/lib/game/store";
 import type { Club, MatchState, Posture } from "@/lib/game/types";
@@ -50,7 +50,7 @@ const SPEEDS = [
 
 function MatchPage() {
   const [save, setSave] = useGame();
-  const [match, setMatch] = useState<MatchState | null>(null);
+  const [match, setMatch] = useState<LiveMatchState | null>(null);
   const [running, setRunning] = useState(false);
   const [speed, setSpeed] = useState(500);
   const [homeClub, setHomeClub] = useState<Club | null>(null);
@@ -68,7 +68,7 @@ function MatchPage() {
   const homeSectors = useMemo(() => (homeClub ? sectorStrength(homeClub.squad) : null), [homeClub]);
   const awaySectors = useMemo(() => (awayClub ? sectorStrength(awayClub.squad) : null), [awayClub]);
 
-  const aiAdjust = useCallback((away: Club, state: MatchState): Club => {
+  const aiAdjust = useCallback((away: Club, state: LiveMatchState): Club => {
     const diff = state.away.score - state.home.score;
     if (state.minute < 55) return away;
     const posture: Posture = diff < 0 ? "ofensivo" : diff > 0 ? "retranca" : away.tactic.posture;
