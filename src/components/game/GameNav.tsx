@@ -7,6 +7,7 @@ const LINKS = [
   { to: "/elenco", label: "Vitrine" },
   { to: "/formacao", label: "Centro de formação" },
   { to: "/partida", label: "Partida" },
+  { to: "/x1", label: "Modo X1" },
 ] as const;
 
 export function GameNav() {

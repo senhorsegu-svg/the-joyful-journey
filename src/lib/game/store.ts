@@ -138,3 +138,89 @@ export function upgradeStadium() {
     };
   });
 }
+
+/* ================== Modo X1 (aposta 1v1 com escrow) ================== */
+
+export const X1_STAKES = [1000, 5000, 15000] as const;
+/** Taxa da plataforma sobre o pote do vencedor (queima). */
+export const X1_FEE_RATE = 0.05;
+
+export interface X1Stats {
+  played: number;
+  won: number;
+  lost: number;
+  drawn: number;
+  net: number;
+}
+
+const EMPTY_X1: X1Stats = { played: 0, won: 0, lost: 0, drawn: 0, net: 0 };
+
+export function getX1Stats(save: GameSave): X1Stats {
+  return (save as GameSave & { x1?: X1Stats }).x1 ?? EMPTY_X1;
+}
+
+export function getX1Escrow(save: GameSave): number {
+  return (save as GameSave & { x1Escrow?: number }).x1Escrow ?? 0;
+}
+
+/** Trava a aposta do jogador em escrow (sai do caixa antes da partida). */
+export function lockX1Stake(stake: number): { ok: true } | { error: string } {
+  const save = load();
+  if (getX1Escrow(save) > 0) return { error: "Já existe uma aposta travada." };
+  if (save.club.coins < stake) return { error: "Moedas insuficientes para essa aposta." };
+  setSave((s) => ({
+    ...s,
+    club: { ...s.club, coins: s.club.coins - stake },
+    x1Escrow: stake,
+    log: [`X1: ${stake} moedas travadas em escrow.`, ...s.log].slice(0, 30),
+  } as GameSave));
+  return { ok: true };
+}
+
+export interface X1Settlement {
+  payout: number;
+  fee: number;
+  result: "win" | "loss" | "draw";
+}
+
+/**
+ * Liquida o X1: vitória leva o pote (2× aposta) menos a taxa queimada,
+ * empate devolve a aposta de cada lado, derrota perde o escrow.
+ */
+export function settleX1(args: {
+  stake: number;
+  result: "win" | "loss" | "draw";
+  opponent: string;
+  score: string;
+}): X1Settlement {
+  const { stake, result, opponent, score } = args;
+  const pot = stake * 2;
+  const fee = result === "win" ? Math.round(pot * X1_FEE_RATE) : 0;
+  const payout = result === "win" ? pot - fee : result === "draw" ? stake : 0;
+
+  setSave((s) => {
+    const stats = getX1Stats(s);
+    return {
+      ...s,
+      club: { ...s.club, coins: s.club.coins + payout },
+      x1Escrow: 0,
+      x1: {
+        played: stats.played + 1,
+        won: stats.won + (result === "win" ? 1 : 0),
+        lost: stats.lost + (result === "loss" ? 1 : 0),
+        drawn: stats.drawn + (result === "draw" ? 1 : 0),
+        net: stats.net + payout - stake,
+      },
+      log: [
+        result === "win"
+          ? `X1 vencido vs ${opponent} (${score}): +${payout} moedas (taxa ${fee} queimada).`
+          : result === "draw"
+            ? `X1 empatado vs ${opponent} (${score}): aposta devolvida.`
+            : `X1 perdido vs ${opponent} (${score}): -${stake} moedas.`,
+        ...s.log,
+      ].slice(0, 30),
+    } as GameSave;
+  });
+
+  return { payout, fee, result };
+}
