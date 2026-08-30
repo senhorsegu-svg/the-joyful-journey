@@ -77,6 +77,11 @@ export function Scoreboard({
               {s.label}
             </Button>
           ))}
+          {onSkipChance && (
+            <Button size="sm" variant="secondary" onClick={onSkipChance} disabled={sim.finished}>
+              Próxima chance
+            </Button>
+          )}
           <Button size="sm" variant="outline" onClick={onSkip} disabled={sim.finished}>
             Pular para o fim
           </Button>
