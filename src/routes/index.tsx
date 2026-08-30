@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+
 
 import { GameNav } from "@/components/game/GameNav";
 import { TIER_STYLE } from "@/components/game/PlayerCard";
