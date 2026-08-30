@@ -1,0 +1,170 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import { GameNav } from "@/components/game/GameNav";
+import { LiveTacticsPanel } from "@/components/match/LiveTacticsPanel";
+import { MatchLogFeed } from "@/components/match/MatchLogFeed";
+import { RadarPitch } from "@/components/match/RadarPitch";
+import { Scoreboard } from "@/components/match/Scoreboard";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { createDemoTeams, teamOverall } from "@/utils/demoTeams";
+import {
+  createMatchSim,
+  pushSubEvent,
+  simulateMinute,
+  substitute,
+  type MatchPosture,
+  type MatchSim,
+} from "@/utils/matchEngine";
+
+export const Route = createFileRoute("/match")({
+  head: () => ({
+    meta: [
+      { title: "Simulação ao vivo — painel tático" },
+      {
+        name: "description",
+        content:
+          "Simulação minuto a minuto com radar 2D, narração colorida, fôlego em tempo real e trocas de postura durante a partida.",
+      },
+      { property: "og:title", content: "Simulação ao vivo — painel tático" },
+      {
+        property: "og:description",
+        content: "Motor de partida 1-90', duelos ponderados, stamina e substituições rápidas.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: MatchDashboard,
+});
+
+function MatchDashboard() {
+  const [sim, setSim] = useState<MatchSim | null>(null);
+  const [running, setRunning] = useState(false);
+  const [speed, setSpeed] = useState(500);
+  const timer = useRef<number | null>(null);
+
+  const startDemo = useCallback(() => {
+    const { home, away } = createDemoTeams();
+    setSim(createMatchSim(home, away));
+    setRunning(false);
+  }, []);
+
+  // clock controlado: um timeout por minuto, sem travar a UI
+  useEffect(() => {
+    if (!running || !sim || sim.finished) return;
+    timer.current = window.setTimeout(() => {
+      setSim((prev) => (prev ? simulateMinute(aiAdjust(prev)) : prev));
+    }, speed);
+    return () => {
+      if (timer.current) window.clearTimeout(timer.current);
+    };
+  }, [running, sim, speed]);
+
+  useEffect(() => {
+    if (sim?.finished) setRunning(false);
+  }, [sim?.finished]);
+
+  const skipToEnd = () => {
+    setRunning(false);
+    setSim((prev) => {
+      if (!prev) return prev;
+      let s = prev;
+      while (!s.finished) s = simulateMinute(aiAdjust(s));
+      return s;
+    });
+  };
+
+  const setPosture = (posture: MatchPosture) =>
+    setSim((prev) => (prev ? { ...prev, home: { ...prev.home, posture } } : prev));
+
+  const doSub = (outId: string, inId: string) =>
+    setSim((prev) => {
+      if (!prev) return prev;
+      const outName = prev.home.starters.find((p) => p.id === outId)?.name ?? "titular";
+      const inName = prev.home.bench.find((p) => p.id === inId)?.name ?? "reserva";
+      const home = substitute(prev.home, outId, inId);
+      if (home === prev.home) return prev;
+      return pushSubEvent({ ...prev, home }, "home", outName, inName);
+    });
+
+  return (
+    <main className="min-h-screen bg-background">
+      <GameNav />
+      <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 md:px-8">
+        <header className="space-y-1">
+          <h1 className="text-2xl font-bold text-foreground">Simulação de partida ao vivo</h1>
+          <p className="text-sm text-muted-foreground">
+            Duelos ponderados por atributos, bônus tático, RNG controlado e fôlego caindo minuto a minuto.
+          </p>
+        </header>
+
+        {!sim ? (
+          <Card>
+            <CardHeader>
+              <CardTitle>Partida demonstrativa</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <DemoCard title="Rio Verde FC" desc="Favorito · Overall 82 · Ofensiva" />
+                <DemoCard title="Serra Azul EC" desc="Zebra · Overall 63 · Contra-Ataque" />
+              </div>
+              <Button onClick={startDemo}>Iniciar partida demo</Button>
+            </CardContent>
+          </Card>
+        ) : (
+          <>
+            <Scoreboard
+              sim={sim}
+              running={running}
+              speed={speed}
+              onToggle={() => setRunning((r) => !r)}
+              onSpeed={setSpeed}
+              onSkip={skipToEnd}
+            />
+            <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+              <div className="space-y-6">
+                <RadarPitch sim={sim} />
+                <MatchLogFeed sim={sim} />
+              </div>
+              <div className="space-y-6">
+                <LiveTacticsPanel team={sim.home} onPosture={setPosture} onSub={doSub} disabled={sim.finished} />
+                <Card>
+                  <CardContent className="space-y-2 pt-6 text-xs text-muted-foreground">
+                    <p>
+                      Adversário: <span className="text-foreground">{sim.away.posture}</span> · overall{" "}
+                      {teamOverall(sim.away)}
+                    </p>
+                    <p>Ele reage ao placar a partir dos 60 minutos — antecipe a mudança de postura.</p>
+                    <Button variant="outline" size="sm" onClick={startDemo}>
+                      Reiniciar demo
+                    </Button>
+                  </CardContent>
+                </Card>
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+    </main>
+  );
+}
+
+function DemoCard({ title, desc }: { title: string; desc: string }) {
+  return (
+    <div className="rounded-lg border border-border p-4">
+      <p className="font-semibold text-foreground">{title}</p>
+      <p className="text-xs text-muted-foreground">{desc}</p>
+    </div>
+  );
+}
+
+/** IA simples do visitante: muda de postura conforme o placar após os 60'. */
+function aiAdjust(sim: MatchSim): MatchSim {
+  if (sim.minute < 60) return sim;
+  const diff = sim.score.away - sim.score.home;
+  const posture: MatchPosture = diff < 0 ? "ofensiva" : diff > 0 ? "retranca" : sim.away.posture;
+  if (posture === sim.away.posture) return sim;
+  return { ...sim, away: { ...sim.away, posture } };
+}
