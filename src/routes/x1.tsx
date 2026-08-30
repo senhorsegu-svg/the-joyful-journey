@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { useEffect, useRef, useState } from "react";
 
 import { GameNav } from "@/components/game/GameNav";
 import { Badge } from "@/components/ui/badge";
@@ -8,7 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { applyMatchWear, createMatch, sectorStrength, tickMinute, type LiveMatchState } from "@/lib/game/engine";
+import { applyMatchWear, sectorStrength } from "@/lib/game/engine";
 import { generateOpponent } from "@/lib/game/generator";
 import {
   X1_FEE_RATE,
@@ -20,6 +21,8 @@ import {
   useGame,
 } from "@/lib/game/store";
 import type { Club, Posture } from "@/lib/game/types";
+import { closeX1Match, openX1Match, sendX1Command, syncX1Match } from "@/lib/game/x1.functions";
+import type { X1PublicState } from "@/lib/game/x1.types";
 
 export const Route = createFileRoute("/x1")({
   head: () => ({
@@ -28,12 +31,12 @@ export const Route = createFileRoute("/x1")({
       {
         name: "description",
         content:
-          "Matchmaking 1v1 com escrow de moedas: o vencedor leva o pote menos a taxa da plataforma queimada.",
+          "Matchmaking 1v1 com escrow de moedas e simulação validada no servidor: o vencedor leva o pote menos a taxa queimada.",
       },
       { property: "og:title", content: "Modo X1 Apostado — Football NFT" },
       {
         property: "og:description",
-        content: "Trave sua aposta em escrow, encontre um oponente de força similar e dispute 90 minutos.",
+        content: "Trave sua aposta em escrow, encontre um oponente de força similar e dispute 90 minutos em tempo real.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -50,7 +53,7 @@ const POSTURES: { value: Posture; label: string }[] = [
   { value: "pressao-alta", label: "Pressão alta" },
 ];
 
-type Phase = "lobby" | "searching" | "ready" | "live" | "result";
+type Phase = "lobby" | "searching" | "live" | "result";
 
 /** Força média do elenco, usada apenas para pareamento. */
 function clubStrength(club: Club): number {
@@ -71,70 +74,74 @@ function X1Page() {
   const [phase, setPhase] = useState<Phase>("lobby");
   const [stake, setStake] = useState<number>(X1_STAKES[0]);
   const [error, setError] = useState<string | null>(null);
-  const [home, setHome] = useState<Club | null>(null);
-  const [away, setAway] = useState<Club | null>(null);
-  const [match, setMatch] = useState<LiveMatchState | null>(null);
+  const [session, setSession] = useState<{ matchId: string; sessionToken: string } | null>(null);
+  const [match, setMatch] = useState<X1PublicState | null>(null);
   const [outcome, setOutcome] = useState<{ payout: number; fee: number; result: string } | null>(null);
   const settledRef = useRef(false);
 
-  const homeSectors = useMemo(() => (home ? sectorStrength(home.squad) : null), [home]);
-  const awaySectors = useMemo(() => (away ? sectorStrength(away.squad) : null), [away]);
+  const openMatch = useServerFn(openX1Match);
+  const sync = useServerFn(syncX1Match);
+  const command = useServerFn(sendX1Command);
+  const close = useServerFn(closeX1Match);
 
   const escrow = save ? getX1Escrow(save) : 0;
   const stats = save ? getX1Stats(save) : null;
 
-  // Matchmaking simulado com pequena espera na fila.
+  // Matchmaking + abertura da partida no servidor (o cliente não simula nada).
   useEffect(() => {
     if (phase !== "searching" || !save) return;
-    const id = window.setTimeout(() => {
-      const opponent = matchmake(clubStrength(save.club));
-      setHome(save.club);
-      setAway(opponent);
-      setMatch(createMatch(save.club, opponent));
-      setPhase("ready");
-    }, 900);
-    return () => window.clearTimeout(id);
-  }, [phase, save]);
+    let cancelled = false;
+    const id = window.setTimeout(async () => {
+      try {
+        const opponent = matchmake(clubStrength(save.club));
+        const res = await openMatch({ data: { home: save.club, away: opponent, stake } });
+        if (cancelled) return;
+        setSession({ matchId: res.matchId, sessionToken: res.sessionToken });
+        setMatch(res.state);
+        setPhase("live");
+      } catch {
+        if (!cancelled) {
+          setError("Não foi possível abrir a partida. Tente novamente.");
+          setPhase("lobby");
+        }
+      }
+    }, 700);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(id);
+    };
+  }, [phase, save, stake, openMatch]);
 
-  const aiAdjust = useCallback((opponent: Club, state: LiveMatchState): Club => {
-    if (state.minute < 55) return opponent;
-    const diff = state.away.score - state.home.score;
-    const posture: Posture = diff < 0 ? "ofensivo" : diff > 0 ? "retranca" : opponent.tactic.posture;
-    if (posture === opponent.tactic.posture) return opponent;
-    return { ...opponent, tactic: { ...opponent.tactic, posture } };
-  }, []);
-
+  // MATCH_SYNC: o relógio é do servidor; o polling só lê o estado autoritativo.
   useEffect(() => {
-    if (phase !== "live" || !match || !home || !away || !homeSectors || !awaySectors) return;
-    if (match.finished) return;
-    const id = window.setTimeout(() => {
-      const adjusted = aiAdjust(away, match);
-      if (adjusted !== away) setAway(adjusted);
-      setMatch((prev) =>
-        prev
-          ? tickMinute(prev, { club: home, sectors: homeSectors }, { club: adjusted, sectors: awaySectors })
-          : prev,
-      );
-    }, 220);
-    return () => window.clearTimeout(id);
-  }, [phase, match, home, away, homeSectors, awaySectors, aiAdjust]);
+    if (phase !== "live" || !session) return;
+    let active = true;
+    const id = window.setInterval(async () => {
+      try {
+        const state = await sync({ data: session });
+        if (active) setMatch(state);
+      } catch {
+        /* reconexão: próximo tick tenta de novo */
+      }
+    }, 300);
+    return () => {
+      active = false;
+      window.clearInterval(id);
+    };
+  }, [phase, session, sync]);
 
-  // Liquidação do escrow uma única vez ao fim dos 90 minutos.
+  // Liquidação: valores vêm do servidor, aplicados uma única vez.
   useEffect(() => {
-    if (phase !== "live" || !match?.finished || settledRef.current || !home || !away) return;
+    if (phase !== "live" || !match?.finished || !session || settledRef.current) return;
     settledRef.current = true;
-    const result =
-      match.home.score > match.away.score ? "win" : match.home.score < match.away.score ? "loss" : "draw";
-    setSave((s) => ({ ...s, club: applyMatchWear({ ...s.club, tactic: home.tactic }) }));
-    const settlement = settleX1({
-      stake,
-      result,
-      opponent: away.name,
-      score: `${match.home.score}-${match.away.score}`,
-    });
-    setOutcome(settlement);
-    setPhase("result");
-  }, [phase, match, home, away, stake, setSave]);
+    void (async () => {
+      const result = await close({ data: session });
+      setSave((s) => ({ ...s, club: applyMatchWear(s.club) }));
+      settleX1({ stake: match.stake, result: result.result, opponent: result.opponent, score: result.score });
+      setOutcome({ payout: result.payout, fee: result.fee, result: result.result });
+      setPhase("result");
+    })();
+  }, [phase, match, session, close, setSave]);
 
   if (!save) {
     return (
@@ -146,6 +153,7 @@ function X1Page() {
 
   const pot = stake * 2;
   const fee = Math.round(pot * X1_FEE_RATE);
+  const posture = match?.tactic.posture ?? save.club.tactic.posture;
 
   return (
     <main className="min-h-screen bg-background px-4 py-8 md:px-8">
@@ -156,8 +164,8 @@ function X1Page() {
           <p className="text-xs uppercase tracking-[0.3em] text-muted-foreground">Player vs Player</p>
           <h1 className="text-3xl font-bold text-foreground md:text-4xl">Modo X1 apostado</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Os dois lados travam moedas em escrow. O vencedor leva o pote menos {Math.round(X1_FEE_RATE * 100)}% de
-            taxa queimada; empate devolve as apostas.
+            Simulação 100% validada no servidor. O vencedor leva o pote menos {Math.round(X1_FEE_RATE * 100)}% de taxa
+            queimada; empate devolve as apostas.
           </p>
         </header>
 
@@ -169,11 +177,9 @@ function X1Page() {
                   ? "Lobby"
                   : phase === "searching"
                     ? "Procurando oponente…"
-                    : phase === "ready"
-                      ? "Escrow travado"
-                      : phase === "live"
-                        ? "Partida disputada"
-                        : "Resultado"}
+                    : phase === "live"
+                      ? "Partida ao vivo"
+                      : "Resultado"}
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -183,11 +189,7 @@ function X1Page() {
                     <Label>Valor da aposta</Label>
                     <div className="flex gap-2">
                       {X1_STAKES.map((s) => (
-                        <Button
-                          key={s}
-                          variant={stake === s ? "default" : "outline"}
-                          onClick={() => setStake(s)}
-                        >
+                        <Button key={s} variant={stake === s ? "default" : "outline"} onClick={() => setStake(s)}>
                           {s.toLocaleString("pt-BR")}
                         </Button>
                       ))}
@@ -215,6 +217,8 @@ function X1Page() {
                       }
                       setError(null);
                       setOutcome(null);
+                      setMatch(null);
+                      setSession(null);
                       settledRef.current = false;
                       setPhase("searching");
                     }}
@@ -227,17 +231,15 @@ function X1Page() {
               {phase === "searching" ? (
                 <div className="space-y-3">
                   <Progress value={60} />
-                  <p className="text-sm text-muted-foreground">
-                    Buscando oponente com força de elenco similar…
-                  </p>
+                  <p className="text-sm text-muted-foreground">Buscando oponente com força de elenco similar…</p>
                 </div>
               ) : null}
 
-              {match && home && away && phase !== "lobby" && phase !== "searching" ? (
+              {match && phase !== "lobby" && phase !== "searching" ? (
                 <>
                   <div className="flex items-center justify-between gap-4">
                     <div className="flex-1 text-right">
-                      <p className="text-lg font-semibold text-foreground">{home.name}</p>
+                      <p className="text-lg font-semibold text-foreground">{match.home.name}</p>
                       <p className="text-xs text-muted-foreground">
                         {match.home.shots} finalizações · {match.home.possession}% posse
                       </p>
@@ -249,19 +251,13 @@ function X1Page() {
                       <Badge variant="outline">{match.minute}'</Badge>
                     </div>
                     <div className="flex-1">
-                      <p className="text-lg font-semibold text-foreground">{away.name}</p>
+                      <p className="text-lg font-semibold text-foreground">{match.away.name}</p>
                       <p className="text-xs text-muted-foreground">
                         {match.away.shots} finalizações · {match.away.possession}% posse
                       </p>
                     </div>
                   </div>
                   <Progress value={(match.minute / 90) * 100} />
-
-                  {phase === "ready" ? (
-                    <Button className="w-full" onClick={() => setPhase("live")}>
-                      Apitar início ({escrow.toLocaleString("pt-BR")} em escrow)
-                    </Button>
-                  ) : null}
 
                   {phase === "result" && outcome ? (
                     <div className="space-y-3">
@@ -312,11 +308,16 @@ function X1Page() {
               <CardContent className="space-y-3">
                 <Label>Postura</Label>
                 <Select
-                  value={home?.tactic.posture ?? save.club.tactic.posture}
-                  disabled={!home || phase === "result"}
-                  onValueChange={(v) =>
-                    setHome((c) => (c ? { ...c, tactic: { ...c.tactic, posture: v as Posture } } : c))
-                  }
+                  value={posture}
+                  disabled={!session || phase !== "live"}
+                  onValueChange={async (v) => {
+                    if (!session) return;
+                    const res = await command({
+                      data: { ...session, command: { type: "SET_POSTURE", posture: v as Posture } },
+                    });
+                    if (res.accepted) setMatch(res.state);
+                    else setError(`Comando recusado: ${res.reason}`);
+                  }}
                 >
                   <SelectTrigger>
                     <SelectValue />
@@ -330,8 +331,14 @@ function X1Page() {
                   </SelectContent>
                 </Select>
                 <p className="text-xs text-muted-foreground">
-                  O oponente reage ao placar a partir dos 55 minutos.
+                  Comandos entram na fila do servidor e valem a partir do minuto seguinte. O oponente reage ao placar
+                  após os 55 minutos.
                 </p>
+                {match ? (
+                  <p className="text-xs text-muted-foreground">
+                    Substituições usadas: {match.substitutionsUsed}/3 · sync #{match.seq}
+                  </p>
+                ) : null}
               </CardContent>
             </Card>
 
