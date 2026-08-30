@@ -2,6 +2,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
+import { ClubBadge } from "@/components/club/ClubBadge";
+import type { ClubIdentity } from "@/lib/game/identity";
 import type { MatchSim } from "@/utils/matchEngine";
 
 const SPEEDS = [
@@ -17,14 +19,30 @@ interface Props {
   onToggle: () => void;
   onSpeed: (ms: number) => void;
   onSkip: () => void;
+  homeIdentity?: ClubIdentity | null | undefined;
+  awayIdentity?: ClubIdentity | null | undefined;
 }
 
-export function Scoreboard({ sim, running, speed, onToggle, onSpeed, onSkip }: Props) {
+export function Scoreboard({
+  sim,
+  running,
+  speed,
+  onToggle,
+  onSpeed,
+  onSkip,
+  homeIdentity,
+  awayIdentity,
+}: Props) {
   return (
     <Card>
       <CardContent className="space-y-4 pt-6">
         <div className="flex items-center justify-between gap-4">
-          <TeamSide badge={sim.home.badge} name={sim.home.name} align="right" />
+          <TeamSide
+            badge={sim.home.badge}
+            name={homeIdentity?.name ?? sim.home.name}
+            identity={homeIdentity}
+            align="right"
+          />
           <div className="text-center">
             <p className="text-4xl font-bold tabular-nums text-foreground">
               {sim.score.home} - {sim.score.away}
@@ -33,7 +51,12 @@ export function Scoreboard({ sim, running, speed, onToggle, onSpeed, onSkip }: P
               {sim.finished ? "Encerrado" : `${String(sim.minute).padStart(2, "0")}'`}
             </Badge>
           </div>
-          <TeamSide badge={sim.away.badge} name={sim.away.name} align="left" />
+          <TeamSide
+            badge={sim.away.badge}
+            name={awayIdentity?.name ?? sim.away.name}
+            identity={awayIdentity}
+            align="left"
+          />
         </div>
 
         <Progress value={(sim.minute / 90) * 100} />
@@ -61,14 +84,28 @@ export function Scoreboard({ sim, running, speed, onToggle, onSpeed, onSkip }: P
   );
 }
 
-function TeamSide({ badge, name, align }: { badge: string; name: string; align: "left" | "right" }) {
+function TeamSide({
+  badge,
+  name,
+  identity,
+  align,
+}: {
+  badge: string;
+  name: string;
+  identity?: ClubIdentity | null | undefined;
+  align: "left" | "right";
+}) {
   return (
     <div
       className={`flex flex-1 items-center gap-3 ${align === "right" ? "flex-row-reverse text-right" : "text-left"}`}
     >
-      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-secondary text-xs font-bold text-secondary-foreground">
-        {badge}
-      </span>
+      {identity ? (
+        <ClubBadge identity={identity} size={40} className="rounded-md" />
+      ) : (
+        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-secondary text-xs font-bold text-secondary-foreground">
+          {badge}
+        </span>
+      )}
       <p className="text-base font-semibold text-foreground md:text-lg">{name}</p>
     </div>
   );

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { generateClub, generateOpponent, generatePlayer, rollTier } from "./generator";
+import type { ClubIdentity } from "./identity";
 import type { Club, Player } from "./types";
 
 export interface GameSave {
@@ -223,4 +224,15 @@ export function settleX1(args: {
   });
 
   return { payout, fee, result };
+}
+
+/* ================== Identidade do clube ================== */
+
+/** Salva nome, sigla, escudo e cores do clube (reflete em todas as telas). */
+export function updateClubIdentity(identity: ClubIdentity) {
+  setSave((s) => ({
+    ...s,
+    club: { ...s.club, name: identity.name, identity },
+    log: [`Identidade atualizada: ${identity.name} (${identity.shortTag}).`, ...s.log].slice(0, 30),
+  }));
 }

@@ -38,6 +38,8 @@ export interface Club {
   stadiumLevel: number;
   squad: Player[];
   tactic: Tactic;
+  /** Identidade visual (nome, sigla, escudo, cores) — ausente em saves antigos. */
+  identity?: import("./identity").ClubIdentity;
 }
 
 export interface MatchEvent {
