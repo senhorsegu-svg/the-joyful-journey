@@ -19,7 +19,7 @@ import {
   settleX1,
   useGame,
 } from "@/lib/game/store";
-import type { Club, MatchState, Posture } from "@/lib/game/types";
+import type { Club, Posture } from "@/lib/game/types";
 
 export const Route = createFileRoute("/x1")({
   head: () => ({

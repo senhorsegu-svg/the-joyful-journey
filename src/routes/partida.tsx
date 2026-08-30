@@ -11,7 +11,7 @@ import { Slider } from "@/components/ui/slider";
 import { applyMatchWear, createMatch, sectorStrength, tickMinute, type LiveMatchState } from "@/lib/game/engine";
 import { generateOpponent } from "@/lib/game/generator";
 import { useGame } from "@/lib/game/store";
-import type { Club, MatchState, Posture } from "@/lib/game/types";
+import type { Club, Posture } from "@/lib/game/types";
 
 export const Route = createFileRoute("/partida")({
   head: () => ({
