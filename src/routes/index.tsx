@@ -1,6 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
 
+
+import { GameNav } from "@/components/game/GameNav";
+import { TIER_STYLE } from "@/components/game/PlayerCard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -9,17 +11,8 @@ import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
 import { sectorStrength } from "@/lib/game/engine";
-import type { Player, Posture, Tactic } from "@/lib/game/types";
-import {
-  RECOVERY_COST,
-  SCOUT_COST,
-  recoverSquad,
-  resetSave,
-  scoutPlayer,
-  sellPlayer,
-  upgradeStadium,
-  useGame,
-} from "@/lib/game/store";
+import type { Posture, Tactic } from "@/lib/game/types";
+import { sellPlayer, useGame } from "@/lib/game/store";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -50,15 +43,8 @@ const POSTURES: { value: Posture; label: string }[] = [
   { value: "pressao-alta", label: "Pressão alta" },
 ];
 
-const TIER_STYLE: Record<Player["tier"], string> = {
-  base: "bg-muted text-muted-foreground",
-  medio: "bg-secondary text-secondary-foreground",
-  craque: "bg-primary text-primary-foreground",
-};
-
 function ClubPage() {
   const [save, setSave] = useGame();
-  const [lastScout, setLastScout] = useState<string | null>(null);
 
   if (!save) {
     return (
@@ -78,6 +64,7 @@ function ClubPage() {
   return (
     <main className="min-h-screen bg-background px-4 py-8 md:px-8">
       <div className="mx-auto max-w-6xl space-y-6">
+        <GameNav />
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-xs uppercase tracking-[0.3em] text-muted-foreground">Football NFT</p>
@@ -211,40 +198,21 @@ function ClubPage() {
 
             <Card>
               <CardHeader>
-                <CardTitle>Centro de formação</CardTitle>
+                <CardTitle>Clube</CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
                 <p className="text-xs text-muted-foreground">
-                  Chances: 75% base · 20% médio · 5% craque. Custo {SCOUT_COST.toLocaleString("pt-BR")} moedas.
+                  Folha salarial semanal: {wages.toLocaleString("pt-BR")} moedas · próximo adversário:{" "}
+                  {opponent.name}
                 </p>
-                <Button
-                  className="w-full"
-                  onClick={() => {
-                    const res = scoutPlayer();
-                    setLastScout(
-                      "error" in res
-                        ? res.error
-                        : `${res.player.name} — ${res.player.position} · OVR ${res.player.overall} (${res.player.tier})`,
-                    );
-                  }}
-                >
-                  Revelar jovem
-                </Button>
-                {lastScout ? <p className="text-sm text-foreground">{lastScout}</p> : null}
                 <div className="grid grid-cols-2 gap-2">
-                  <Button variant="outline" onClick={recoverSquad}>
-                    Recuperar ({RECOVERY_COST.toLocaleString("pt-BR")})
+                  <Button variant="outline" asChild>
+                    <Link to="/elenco">Vitrine</Link>
                   </Button>
-                  <Button variant="outline" onClick={upgradeStadium}>
-                    Estádio ({(club.stadiumLevel * 8000).toLocaleString("pt-BR")})
+                  <Button variant="outline" asChild>
+                    <Link to="/formacao">Formação</Link>
                   </Button>
                 </div>
-                <p className="text-xs text-muted-foreground">
-                  Folha salarial semanal: {wages.toLocaleString("pt-BR")} moedas · próximo adversário: {opponent.name}
-                </p>
-                <Button variant="ghost" className="w-full" onClick={resetSave}>
-                  Reiniciar carreira
-                </Button>
               </CardContent>
             </Card>
 
