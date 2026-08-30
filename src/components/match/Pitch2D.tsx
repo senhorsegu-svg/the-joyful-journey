@@ -5,7 +5,6 @@ import type { MatchPlayer, MatchSim, MatchTeam } from "@/utils/matchEngine";
 
 interface Dot {
   id: string;
-  label: string;
   number: number;
   group: MatchPlayer["group"];
   side: "home" | "away";
@@ -17,18 +16,38 @@ interface Dot {
   seed: number;
 }
 
+type StepKind = "pass" | "carry" | "shot" | "clear" | "reset";
+
+interface Step {
+  kind: StepKind;
+  tx: number;
+  ty: number;
+  /** velocidade em unidades normalizadas por segundo */
+  speed: number;
+  /** pausa (ms) ao chegar no alvo */
+  dwell: number;
+  /** fase para o posicionamento dos jogadores */
+  phase: "buildup" | "progression" | "climax" | "transition";
+  /** lado que tem a posse durante o passo */
+  side: "home" | "away";
+}
+
+interface Play {
+  eventId: string;
+  side: "home" | "away";
+  outcome: "gol" | "defesa" | "desarme" | "fora";
+  steps: Step[];
+  idx: number;
+  /** timestamp em que o passo atual terminou (para o dwell) */
+  arrivedAt: number | null;
+  celebrateUntil: number;
+}
+
 const GROUP_LANE: Record<MatchPlayer["group"], number> = {
   GK: 0.05,
   DEF: 0.24,
   MID: 0.45,
   ATK: 0.68,
-};
-
-const ROLE_LABEL: Record<MatchPlayer["group"], string> = {
-  GK: "G",
-  DEF: "Z",
-  MID: "M",
-  ATK: "A",
 };
 
 /** Distribui os titulares em faixas por setor, criando pontos de ancoragem da formação. */
@@ -44,7 +63,6 @@ function buildDots(team: MatchTeam, side: "home" | "away"): Dot[] {
       const bx = side === "home" ? lane : 1 - lane;
       dots.push({
         id: p.id,
-        label: ROLE_LABEL[group],
         number: number++,
         group,
         side,
@@ -63,10 +81,73 @@ function lerp(a: number, b: number, t: number) {
   return a + (b - a) * t;
 }
 
+function clamp(v: number, min: number, max: number) {
+  return Math.min(max, Math.max(min, v));
+}
+
+const rand = (a: number, b: number) => a + Math.random() * (b - a);
+
+/** Converte uma coordenada "avanço no próprio ataque" (0=defesa, 1=gol adversário) em x absoluto. */
+function ax(side: "home" | "away", advance: number) {
+  return side === "home" ? advance : 1 - advance;
+}
+
+/**
+ * Monta a sequência de fases da jogada: saída de bola -> progressão -> desfecho.
+ * O desfecho depende do resultado calculado pelo match engine.
+ */
+function buildPlay(eventId: string, side: "home" | "away", outcome: Play["outcome"]): Play {
+  const wing = Math.random() < 0.5 ? 0.22 : 0.78;
+  const steps: Step[] = [
+    // FASE 1 — saída de bola
+    { kind: "pass", tx: ax(side, 0.12), ty: rand(0.35, 0.65), speed: 0.9, dwell: 120, phase: "buildup", side },
+    { kind: "pass", tx: ax(side, 0.26), ty: rand(0.2, 0.8), speed: 1.0, dwell: 110, phase: "buildup", side },
+    // FASE 2 — progressão
+    { kind: "carry", tx: ax(side, 0.45), ty: rand(0.3, 0.7), speed: 0.75, dwell: 100, phase: "progression", side },
+    { kind: "pass", tx: ax(side, 0.62), ty: wing, speed: 1.2, dwell: 90, phase: "progression", side },
+    { kind: "pass", tx: ax(side, 0.78), ty: lerp(wing, 0.5, 0.6), speed: 1.1, dwell: 120, phase: "progression", side },
+  ];
+
+  const goalY = rand(0.36, 0.64);
+  if (outcome === "gol") {
+    steps.push({ kind: "shot", tx: ax(side, 0.99), ty: goalY, speed: 2.6, dwell: 900, phase: "climax", side });
+    steps.push({ kind: "reset", tx: 0.5, ty: 0.5, speed: 0.7, dwell: 250, phase: "transition", side });
+  } else if (outcome === "defesa") {
+    steps.push({ kind: "shot", tx: ax(side, 0.94), ty: goalY, speed: 2.4, dwell: 320, phase: "climax", side });
+    steps.push({
+      kind: "clear",
+      tx: ax(side, 0.45),
+      ty: rand(0.15, 0.85),
+      speed: 1.8,
+      dwell: 200,
+      phase: "transition",
+      side: side === "home" ? "away" : "home",
+    });
+  } else if (outcome === "fora") {
+    steps.push({ kind: "shot", tx: ax(side, 1.02), ty: rand(0.08, 0.92), speed: 2.5, dwell: 350, phase: "climax", side });
+    steps.push({
+      kind: "reset",
+      tx: ax(side, 0.06),
+      ty: 0.5,
+      speed: 1.6,
+      dwell: 250,
+      phase: "transition",
+      side: side === "home" ? "away" : "home",
+    });
+  } else {
+    // desarme: o zagueiro rouba no ponto exato e sai o contra-ataque
+    const other = side === "home" ? "away" : ("home" as const);
+    steps.push({ kind: "carry", tx: ax(side, 0.82), ty: rand(0.3, 0.7), speed: 1.0, dwell: 250, phase: "climax", side });
+    steps.push({ kind: "pass", tx: ax(other, 0.4), ty: rand(0.2, 0.8), speed: 1.6, dwell: 140, phase: "transition", side: other });
+    steps.push({ kind: "carry", tx: ax(other, 0.6), ty: rand(0.3, 0.7), speed: 1.0, dwell: 200, phase: "transition", side: other });
+  }
+
+  return { eventId, side, outcome, steps, idx: 0, arrivedAt: null, celebrateUntil: 0 };
+}
+
 function drawPitch(ctx: CanvasRenderingContext2D, w: number, h: number) {
   ctx.fillStyle = "#186b3a";
   ctx.fillRect(0, 0, w, h);
-  // listras
   ctx.fillStyle = "rgba(255,255,255,0.045)";
   const stripes = 10;
   for (let i = 0; i < stripes; i += 2) ctx.fillRect((w / stripes) * i, 0, w / stripes, h);
@@ -76,7 +157,6 @@ function drawPitch(ctx: CanvasRenderingContext2D, w: number, h: number) {
   const pad = w * 0.03;
   ctx.strokeRect(pad, pad, w - pad * 2, h - pad * 2);
 
-  // meio campo
   ctx.beginPath();
   ctx.moveTo(w / 2, pad);
   ctx.lineTo(w / 2, h - pad);
@@ -89,7 +169,6 @@ function drawPitch(ctx: CanvasRenderingContext2D, w: number, h: number) {
   ctx.fillStyle = "rgba(255,255,255,0.8)";
   ctx.fill();
 
-  // áreas + pequenas áreas + gols
   const boxW = w * 0.14;
   const boxH = h * 0.55;
   const smallW = w * 0.055;
@@ -100,17 +179,14 @@ function drawPitch(ctx: CanvasRenderingContext2D, w: number, h: number) {
     ctx.strokeRect(x, (h - boxH) / 2, boxW, boxH);
     const sx = left ? pad : w - pad - smallW;
     ctx.strokeRect(sx, (h - smallH) / 2, smallW, smallH);
-    // marca do pênalti
     ctx.beginPath();
     ctx.arc(left ? pad + boxW * 0.72 : w - pad - boxW * 0.72, h / 2, w * 0.004, 0, Math.PI * 2);
     ctx.fill();
-    // gol
     ctx.beginPath();
     ctx.rect(left ? pad - w * 0.014 : w - pad, (h - goalH) / 2, w * 0.014, goalH);
     ctx.stroke();
   }
 
-  // arcos de canto
   const r = w * 0.02;
   const corners: [number, number, number][] = [
     [pad, pad, 0],
@@ -150,7 +226,10 @@ export function Pitch2D({
   }, [starterKey]);
 
   const ballRef = useRef({ x: 0.5, y: 0.5 });
-  const eventRef = useRef({ id: "", at: 0 });
+  const playRef = useRef<Play | null>(null);
+  const lastEventRef = useRef<string>("");
+  const idleRef = useRef({ tx: 0.5, ty: 0.5, side: "home" as "home" | "away", nextAt: 0 });
+  const lastFrameRef = useRef(0);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -173,67 +252,154 @@ export function Pitch2D({
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       drawPitch(ctx, w, h);
 
-      const last = current.events[current.events.length - 1];
-      if (last && last.id !== eventRef.current.id) eventRef.current = { id: last.id, at: time };
-      const sinceEvent = time - eventRef.current.at;
-      const goalCelebration = last?.kind === "gol" && sinceEvent < 2200;
-      const shooting = (last?.kind === "gol" || last?.kind === "defesa") && sinceEvent < 1200;
-      const attackingSide: "home" | "away" | null =
-        current.ballZone === "away-third" ? "home" : current.ballZone === "home-third" ? "away" : null;
+      const dt = lastFrameRef.current ? Math.min(0.05, (time - lastFrameRef.current) / 1000) : 0.016;
+      lastFrameRef.current = time;
 
-      // --- alvos dos jogadores ---
+      // ---- dispara uma nova jogada quando o engine gera um lance ----
+      const last = current.events[current.events.length - 1];
+      if (last && last.id !== lastEventRef.current) {
+        lastEventRef.current = last.id;
+        if ((last.kind === "gol" || last.kind === "defesa" || last.kind === "falta") && last.side !== "neutral") {
+          const outcome: Play["outcome"] =
+            last.kind === "gol"
+              ? "gol"
+              : last.kind === "defesa"
+                ? "defesa"
+                : Math.random() < 0.6
+                  ? "desarme"
+                  : "fora";
+          playRef.current = buildPlay(last.id, last.side, outcome);
+        }
+      }
+
+      // ---- avança a máquina de estados da jogada ----
+      const play = playRef.current;
+      let phase: Step["phase"] = "transition";
+      let possession: "home" | "away";
+      let target = { x: 0.5, y: 0.5 };
+      let speed = 0.9;
+      let celebrating = false;
+
+      if (play) {
+        const step = play.steps[play.idx]!;
+        phase = step.phase;
+        possession = step.side;
+        target = { x: step.tx, y: step.ty };
+        speed = step.speed;
+        celebrating = play.outcome === "gol" && step.kind === "shot" && play.arrivedAt !== null;
+
+        const dx = target.x - ballRef.current.x;
+        const dy = target.y - ballRef.current.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 0.012) {
+          if (play.arrivedAt === null) play.arrivedAt = time;
+          if (time - play.arrivedAt >= step.dwell) {
+            if (play.idx + 1 < play.steps.length) {
+              play.idx += 1;
+              play.arrivedAt = null;
+            } else {
+              playRef.current = null;
+              idleRef.current.nextAt = 0;
+            }
+          }
+        } else {
+          const move = Math.min(dist, speed * dt);
+          // desaceleração nos passes / velocidade constante nos chutes
+          const ease = step.kind === "shot" ? 1 : clamp(dist * 6, 0.35, 1);
+          ballRef.current.x += (dx / dist) * move * ease;
+          ballRef.current.y += (dy / dist) * move * ease;
+        }
+      } else {
+        // ---- fluxo neutro: trocas de passe curtas no meio-campo ----
+        possession = current.ballZone === "away-third" ? "home" : current.ballZone === "home-third" ? "away" : idleRef.current.side;
+        if (time >= idleRef.current.nextAt) {
+          idleRef.current = {
+            side: possession,
+            tx: clamp(ax(possession, rand(0.3, 0.62)), 0.1, 0.9),
+            ty: rand(0.2, 0.8),
+            nextAt: time + rand(700, 1300),
+          };
+        }
+        target = { x: idleRef.current.tx, y: idleRef.current.ty };
+        const dx = target.x - ballRef.current.x;
+        const dy = target.y - ballRef.current.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        const move = Math.min(dist, 1.0 * dt) * clamp(dist * 6, 0.3, 1);
+        ballRef.current.x += (dx / dist) * move;
+        ballRef.current.y += (dy / dist) * move;
+        phase = "buildup";
+      }
+
+      const ball = ballRef.current;
+      // quão avançada está a bola no ataque do time com a posse (0..1)
+      const advance = possession === "home" ? ball.x : 1 - ball.x;
+
+      // ---- alvos dos jogadores ----
+      const chaser: Record<"home" | "away", Dot | null> = { home: null, away: null };
+      for (const side of ["home", "away"] as const) {
+        let best: Dot | null = null;
+        let bestD = Infinity;
+        for (const d of dotsRef.current) {
+          if (d.side !== side || d.group === "GK") continue;
+          const dd = Math.hypot(d.bx - ball.x, d.by - ball.y);
+          if (dd < bestD) {
+            bestD = dd;
+            best = d;
+          }
+        }
+        chaser[side] = best;
+      }
+
       for (const d of dotsRef.current) {
         const dir = d.side === "home" ? 1 : -1;
         let tx = d.bx;
         let ty = d.by;
-        if (d.group !== "GK") {
-          const attacking = attackingSide === d.side;
-          const defending = attackingSide !== null && attackingSide !== d.side;
-          const push = attacking ? 0.16 : defending ? -0.1 : 0;
-          const groupWeight = d.group === "ATK" ? 1.3 : d.group === "MID" ? 1 : 0.7;
-          tx += dir * push * groupWeight;
-          if (attacking && d.group === "ATK") ty = lerp(ty, 0.5, 0.35);
-          if (attacking && d.group === "MID") ty = lerp(ty, d.by < 0.5 ? 0.1 : 0.9, 0.25);
-          if (goalCelebration && attacking) {
-            tx = d.side === "home" ? 0.9 : 0.1;
-            ty = 0.12;
+        const attacking = d.side === possession;
+
+        if (d.group === "GK") {
+          const underPressure = !attacking && advance > 0.6;
+          ty = underPressure ? lerp(0.5, ball.y, 0.55) : 0.5;
+          if (phase === "climax" && underPressure) tx += dir * 0.015;
+        } else if (attacking) {
+          const groupWeight = d.group === "ATK" ? 1.25 : d.group === "MID" ? 1 : 0.65;
+          const push = (advance - 0.5) * 0.34 * groupWeight;
+          tx += dir * push;
+          if (phase === "buildup" && d.group === "MID") tx -= dir * 0.06;
+          if (phase === "progression" && d.group === "ATK") ty = lerp(ty, 0.5, 0.3);
+          if (phase === "climax" && d.group === "ATK") {
+            tx = ax(d.side, clamp(advance + 0.06, 0, 0.95));
+            ty = lerp(ty, ball.y, 0.5);
+          }
+          if (celebrating) {
+            tx = ax(d.side, 0.92);
+            ty = 0.14;
+          }
+          if (d === chaser[d.side]) {
+            tx = lerp(tx, ball.x - dir * 0.02, 0.7);
+            ty = lerp(ty, ball.y, 0.7);
           }
         } else {
-          const underPressure = attackingSide !== null && attackingSide !== d.side;
-          ty = underPressure ? lerp(0.5, ballRef.current.y, 0.6) : 0.5;
-          if (shooting && underPressure) tx += dir * 0.02;
+          // bloco defensivo compacto perto da própria área
+          const drop = (advance - 0.5) * 0.3;
+          tx -= dir * drop;
+          const compact = clamp((advance - 0.5) * 1.4, 0, 0.55);
+          ty = lerp(ty, ball.y, compact);
+          if (d === chaser[d.side]) {
+            tx = lerp(tx, ball.x + dir * 0.02, 0.55);
+            ty = lerp(ty, ball.y, 0.6);
+          }
         }
-        // micro movimentação orgânica
-        tx += Math.sin(time / 900 + d.seed) * 0.006;
-        ty += Math.cos(time / 780 + d.seed) * 0.008;
-        tx = Math.min(0.97, Math.max(0.03, tx));
-        ty = Math.min(0.95, Math.max(0.05, ty));
-        const ease = current.finished ? 0.03 : 0.07;
+
+        tx += Math.sin(time / 900 + d.seed) * 0.005;
+        ty += Math.cos(time / 780 + d.seed) * 0.007;
+        tx = clamp(tx, 0.03, 0.97);
+        ty = clamp(ty, 0.05, 0.95);
+        const ease = current.finished ? 0.03 : phase === "climax" ? 0.12 : 0.07;
         d.x = lerp(d.x, tx, ease);
         d.y = lerp(d.y, ty, ease);
       }
 
-      // --- alvo da bola ---
-      let btx = 0.5;
-      let bty = 0.5;
-      if (shooting) {
-        btx = attackingSide === "home" ? 0.97 : 0.03;
-        bty = 0.5 + Math.sin(eventRef.current.at) * 0.06;
-      } else if (attackingSide) {
-        const carrier = dotsRef.current
-          .filter((d) => d.side === attackingSide && d.group !== "GK")
-          .sort((a, b) => (attackingSide === "home" ? b.x - a.x : a.x - b.x))[0];
-        btx = carrier ? carrier.x + (attackingSide === "home" ? 0.02 : -0.02) : 0.5;
-        bty = carrier ? carrier.y : 0.5;
-      } else {
-        bty = 0.5 + Math.sin(time / 600) * 0.08;
-        btx = 0.5 + Math.cos(time / 700) * 0.06;
-      }
-      const ballEase = shooting ? 0.3 : 0.12;
-      ballRef.current.x = lerp(ballRef.current.x, btx, ballEase);
-      ballRef.current.y = lerp(ballRef.current.y, bty, ballEase);
-
-      // --- desenho dos dots ---
+      // ---- desenho dos dots ----
       const r = Math.max(7, w * 0.014);
       for (const d of dotsRef.current) {
         const px = d.x * w;
@@ -253,8 +419,8 @@ export function Pitch2D({
       }
 
       // bola
-      const bx = ballRef.current.x * w;
-      const by = ballRef.current.y * h;
+      const bx = clamp(ball.x, 0.01, 0.99) * w;
+      const by = clamp(ball.y, 0.02, 0.98) * h;
       ctx.beginPath();
       ctx.arc(bx, by, Math.max(3.5, r * 0.42), 0, Math.PI * 2);
       ctx.fillStyle = "#fefce8";
@@ -269,6 +435,8 @@ export function Pitch2D({
     raf = requestAnimationFrame(render);
     return () => cancelAnimationFrame(raf);
   }, [homeColor, awayColor]);
+
+  const activePhase = playRef.current ? "Chance de gol em desenvolvimento" : "Jogo em construção no meio-campo";
 
   return (
     <Card>
@@ -288,6 +456,7 @@ export function Pitch2D({
             {sim.shots.away}
           </span>
         </div>
+        <p className="text-xs text-muted-foreground">{activePhase}</p>
       </CardContent>
     </Card>
   );

@@ -55,16 +55,22 @@ function MatchDashboard() {
     setRunning(false);
   }, []);
 
-  // clock controlado: um timeout por minuto, sem travar a UI
+  // clock controlado: um timeout por minuto, sem travar a UI.
+  // Minutos de perigo ganham tempo extra para a jogada 2D se desenrolar.
   useEffect(() => {
     if (!running || !sim || sim.finished) return;
+    const last = sim.events[sim.events.length - 1];
+    const dangerous =
+      !!last && last.minute === sim.minute && (last.kind === "gol" || last.kind === "defesa" || last.kind === "falta");
+    const delay = dangerous ? Math.max(speed, last.kind === "gol" ? 3600 : 2600) : speed;
     timer.current = window.setTimeout(() => {
       setSim((prev) => (prev ? simulateMinute(aiAdjust(prev)) : prev));
-    }, speed);
+    }, delay);
     return () => {
       if (timer.current) window.clearTimeout(timer.current);
     };
   }, [running, sim, speed]);
+
 
   useEffect(() => {
     if (sim?.finished) setRunning(false);
