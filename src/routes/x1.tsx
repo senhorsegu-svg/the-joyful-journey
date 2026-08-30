@@ -52,13 +52,18 @@ const POSTURES: { value: Posture; label: string }[] = [
 
 type Phase = "lobby" | "searching" | "ready" | "live" | "result";
 
+/** Força média do elenco, usada apenas para pareamento. */
+function clubStrength(club: Club): number {
+  const s = sectorStrength(club.squad);
+  return (s.attack + s.midfield + s.defense + s.keeper) / 4;
+}
+
 /** Escolhe entre candidatos o oponente com força mais próxima (matchmaking). */
-function matchmake(playerOverall: number): Club {
+function matchmake(target: number): Club {
   const candidates = [generateOpponent(), generateOpponent(), generateOpponent()];
-  return candidates.reduce((best, c) => {
-    const strength = (club: Club) => sectorStrength(club.squad).overall;
-    return Math.abs(strength(c) - playerOverall) < Math.abs(strength(best) - playerOverall) ? c : best;
-  });
+  return candidates.reduce((best, c) =>
+    Math.abs(clubStrength(c) - target) < Math.abs(clubStrength(best) - target) ? c : best,
+  );
 }
 
 function X1Page() {
