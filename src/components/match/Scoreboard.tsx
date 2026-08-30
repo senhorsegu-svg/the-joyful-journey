@@ -19,8 +19,8 @@ interface Props {
   onToggle: () => void;
   onSpeed: (ms: number) => void;
   onSkip: () => void;
-  homeIdentity?: ClubIdentity | null;
-  awayIdentity?: ClubIdentity | null;
+  homeIdentity?: ClubIdentity | null | undefined;
+  awayIdentity?: ClubIdentity | null | undefined;
 }
 
 export function Scoreboard({
@@ -92,7 +92,7 @@ function TeamSide({
 }: {
   badge: string;
   name: string;
-  identity?: ClubIdentity | null;
+  identity?: ClubIdentity | null | undefined;
   align: "left" | "right";
 }) {
   return (

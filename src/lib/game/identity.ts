@@ -45,7 +45,7 @@ export function autoTag(name: string) {
 
 /** Identidade efetiva do clube (aplica defaults para saves antigos). */
 export function getIdentity(club: Club): ClubIdentity {
-  const saved = (club as ClubWithIdentity).identity ?? {};
+  const saved: Partial<ClubIdentity> = (club as ClubWithIdentity).identity ?? {};
   const name = saved.name?.trim() || club.name;
   return {
     ...DEFAULT_IDENTITY,
