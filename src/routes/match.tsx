@@ -8,6 +8,8 @@ import { RadarPitch } from "@/components/match/RadarPitch";
 import { Scoreboard } from "@/components/match/Scoreboard";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { getIdentity } from "@/lib/game/identity";
+import { useGame } from "@/lib/game/store";
 import { createDemoTeams, teamOverall } from "@/utils/demoTeams";
 import {
   createMatchSim,
@@ -40,6 +42,8 @@ export const Route = createFileRoute("/match")({
 });
 
 function MatchDashboard() {
+  const [save] = useGame();
+  const identity = save ? getIdentity(save.club) : null;
   const [sim, setSim] = useState<MatchSim | null>(null);
   const [running, setRunning] = useState(false);
   const [speed, setSpeed] = useState(500);
@@ -107,7 +111,10 @@ function MatchDashboard() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid gap-3 sm:grid-cols-2">
-                <DemoCard title="Rio Verde FC" desc="Favorito · Overall 82 · Ofensiva" />
+                <DemoCard
+                  title={identity?.name ?? "Rio Verde FC"}
+                  desc="Seu clube · Favorito · Overall 82 · Ofensiva"
+                />
                 <DemoCard title="Serra Azul EC" desc="Zebra · Overall 63 · Contra-Ataque" />
               </div>
               <Button onClick={startDemo}>Iniciar partida demo</Button>
@@ -122,6 +129,7 @@ function MatchDashboard() {
               onToggle={() => setRunning((r) => !r)}
               onSpeed={setSpeed}
               onSkip={skipToEnd}
+              homeIdentity={identity}
             />
             <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
               <div className="space-y-6">
