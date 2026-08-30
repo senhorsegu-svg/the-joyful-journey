@@ -9,12 +9,12 @@ const COUNTER: Record<Posture, Posture[]> = {
   equilibrio: ["contra-ataque"],
 };
 
-const POSTURE_WEIGHTS: Record<Posture, { atk: number; def: number; drain: number }> = {
-  retranca: { atk: 0.72, def: 1.28, drain: 0.85 },
-  equilibrio: { atk: 1.0, def: 1.0, drain: 1.0 },
-  ofensivo: { atk: 1.3, def: 0.75, drain: 1.15 },
-  "contra-ataque": { atk: 0.95, def: 1.15, drain: 0.95 },
-  "pressao-alta": { atk: 1.2, def: 0.9, drain: 1.35 },
+const POSTURE_WEIGHTS: Record<Posture, { atk: number; def: number; drain: number; poss: number }> = {
+  retranca: { atk: 0.72, def: 1.28, drain: 0.85, poss: 0.78 },
+  equilibrio: { atk: 1.0, def: 1.0, drain: 1.0, poss: 1.0 },
+  ofensivo: { atk: 1.3, def: 0.75, drain: 1.15, poss: 1.18 },
+  "contra-ataque": { atk: 0.95, def: 1.15, drain: 0.95, poss: 0.82 },
+  "pressao-alta": { atk: 1.2, def: 0.9, drain: 1.35, poss: 1.25 },
 };
 
 export interface SectorStrength {
@@ -33,21 +33,75 @@ function condition(p: Player) {
   return (p.stamina / 100) * (1 - p.wear / 250);
 }
 
+// ---------------- RNG determinístico (desvio aleatório controlado) ----------------
+
+export function hashSeed(seed: string) {
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i += 1) {
+    h ^= seed.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+/** mulberry32: sequência reprodutível a partir de um estado numérico. */
+function nextRandom(state: number): [number, number] {
+  let t = (state + 0x6d2b79f5) >>> 0;
+  let x = t;
+  x = Math.imul(x ^ (x >>> 15), x | 1);
+  x ^= x + Math.imul(x ^ (x >>> 7), x | 61);
+  const value = ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+  return [value, t];
+}
+
+class Rng {
+  constructor(private state: number) {}
+  next() {
+    const [value, state] = nextRandom(this.state);
+    this.state = state;
+    return value;
+  }
+  /** Desvio aleatório controlado em torno de 1 (ex: spread 0.18 => 0.82..1.18). */
+  jitter(spread: number) {
+    return 1 + (this.next() * 2 - 1) * spread;
+  }
+  pick<T>(arr: readonly T[]) {
+    return arr[Math.floor(this.next() * arr.length)]!;
+  }
+  get seed() {
+    return this.state;
+  }
+}
+
+// ---------------- Setores ----------------
+
+function starters(squad: Player[]) {
+  return [...squad].sort((a, b) => b.overall * condition(b) - a.overall * condition(a));
+}
+
+export function lineup(squad: Player[]) {
+  const s = starters(squad);
+  const of = (pos: Player["position"], n: number) => s.filter((p) => p.position === pos).slice(0, n);
+  const keeper = of("GOL", 1);
+  const defenders = [...of("ZAG", 3), ...of("LAT", 2)];
+  const midfielders = of("MEI", 4);
+  const attackers = of("ATA", 2);
+  return { keeper, defenders, midfielders, attackers };
+}
+
 export function sectorStrength(squad: Player[]): SectorStrength {
-  const starters = [...squad].sort((a, b) => b.overall * condition(b) - a.overall * condition(a));
-  const of = (pos: Player["position"], n: number) =>
-    starters.filter((p) => p.position === pos).slice(0, n);
-
-  const gk = of("GOL", 1);
-  const def = [...of("ZAG", 3), ...of("LAT", 2)];
-  const mid = of("MEI", 4);
-  const att = of("ATA", 2);
-
+  const { keeper, defenders, midfielders, attackers } = lineup(squad);
   return {
-    keeper: avg(gk.map((p) => p.attributes.defending * condition(p))),
-    defense: avg(def.map((p) => (p.attributes.defending * 0.7 + p.attributes.physical * 0.3) * condition(p))),
-    midfield: avg(mid.map((p) => (p.attributes.passing * 0.6 + p.attributes.physical * 0.4) * condition(p))),
-    attack: avg(att.map((p) => (p.attributes.finishing * 0.6 + p.attributes.pace * 0.4) * condition(p))),
+    keeper: avg(keeper.map((p) => p.attributes.defending * condition(p))),
+    defense: avg(
+      defenders.map((p) => (p.attributes.defending * 0.7 + p.attributes.physical * 0.3) * condition(p)),
+    ),
+    midfield: avg(
+      midfielders.map((p) => (p.attributes.passing * 0.6 + p.attributes.physical * 0.4) * condition(p)),
+    ),
+    attack: avg(
+      attackers.map((p) => (p.attributes.finishing * 0.6 + p.attributes.pace * 0.4) * condition(p)),
+    ),
   };
 }
 
@@ -62,6 +116,7 @@ function tacticalEdge(mine: Tactic, theirs: Tactic) {
 function chanceProbability(
   attacker: { sectors: SectorStrength; tactic: Tactic },
   defender: { sectors: SectorStrength; tactic: Tactic },
+  possession: number,
 ) {
   const w = POSTURE_WEIGHTS[attacker.tactic.posture];
   const dw = POSTURE_WEIGHTS[defender.tactic.posture];
@@ -69,13 +124,79 @@ function chanceProbability(
   const den = (defender.sectors.defense * 0.7 + defender.sectors.midfield * 0.3) * dw.def;
   const ratio = off / (off + den);
   const edge = tacticalEdge(attacker.tactic, defender.tactic);
-  // ~0.11 base por minuto -> jogos com 4-12 chances por lado
-  return Math.max(0.015, Math.min(0.2, ratio * 0.14 * edge));
+  // contra-ataque converte pouca posse em chance mais limpa
+  const possFactor =
+    attacker.tactic.posture === "contra-ataque" ? 0.7 + (1 - possession / 100) * 0.6 : 0.6 + (possession / 100) * 0.8;
+  return Math.max(0.01, Math.min(0.42, ratio * 0.30 * edge * possFactor));
 }
 
-function conversion(attacker: SectorStrength, defender: SectorStrength) {
-  const p = attacker.attack / (attacker.attack + defender.keeper * 2.6);
-  return Math.max(0.05, Math.min(0.32, p));
+// ---------------- Duelos individuais ----------------
+
+function weighted<T>(rng: Rng, pool: T[], weight: (item: T) => number): T {
+  const weights = pool.map((p) => Math.max(0.01, weight(p)));
+  const total = weights.reduce((a, b) => a + b, 0);
+  let r = rng.next() * total;
+  for (let i = 0; i < pool.length; i += 1) {
+    r -= weights[i]!;
+    if (r <= 0) return pool[i]!;
+  }
+  return pool[pool.length - 1]!;
+}
+
+export interface DuelResult {
+  finisher: Player;
+  defender: Player | null;
+  keeper: Player | null;
+  beatDefender: boolean;
+  goal: boolean;
+  saved: boolean;
+}
+
+/** Resolve Atacante vs Zagueiro e, se passar, Finalizador vs Goleiro. */
+function resolveDuels(rng: Rng, attackSquad: Player[], defenceSquad: Player[], tactic: Tactic): DuelResult {
+  const atk = lineup(attackSquad);
+  const def = lineup(defenceSquad);
+  const finishers = [...atk.attackers, ...atk.midfielders];
+  const finisher = weighted(rng, finishers.length ? finishers : attackSquad, (p) =>
+    (p.position === "ATA" ? 3 : 1) * p.overall * condition(p),
+  );
+  const defenderPool = def.defenders.length ? def.defenders : defenceSquad;
+  const defender = defenderPool.length ? weighted(rng, defenderPool, (p) => p.attributes.defending) : null;
+  const keeper = def.keeper[0] ?? null;
+
+  // Duelo 1: drible/velocidade vs marcação
+  const atkPower =
+    (finisher.attributes.pace * 0.5 + finisher.attributes.finishing * 0.3 + finisher.attributes.physical * 0.2) *
+    condition(finisher) *
+    POSTURE_WEIGHTS[tactic.posture].atk *
+    rng.jitter(0.22);
+  const defPower = defender
+    ? (defender.attributes.defending * 0.7 + defender.attributes.physical * 0.3) * condition(defender) * rng.jitter(0.22)
+    : 30;
+  const beatDefender = atkPower / (atkPower + defPower) > rng.next() * 0.9 + 0.05;
+
+  if (!beatDefender) {
+    return { finisher, defender, keeper, beatDefender: false, goal: false, saved: false };
+  }
+
+  // Duelo 2: finalização vs goleiro
+  const shot = finisher.attributes.finishing * condition(finisher) * rng.jitter(0.25);
+  const save = (keeper ? keeper.attributes.defending * condition(keeper) : 35) * 3.4 * rng.jitter(0.2);
+  const goalChance = Math.max(0.05, Math.min(0.4, shot / (shot + save)));
+  const goal = rng.next() < goalChance;
+  return { finisher, defender, keeper, beatDefender: true, goal, saved: !goal && rng.next() < 0.6 };
+}
+
+// ---------------- Estado ao vivo ----------------
+
+export interface LiveSide {
+  club: Club;
+  squad: Player[]; // cópias com stamina viva durante a partida
+}
+
+export interface LiveMatchState extends MatchState {
+  seed: number;
+  sides: { home: LiveSide; away: LiveSide };
 }
 
 export interface SideRuntime {
@@ -83,81 +204,156 @@ export interface SideRuntime {
   sectors: SectorStrength;
 }
 
-export function createMatch(home: Club, away: Club): MatchState {
+export function createMatch(home: Club, away: Club, seed?: string): LiveMatchState {
   return {
     minute: 0,
     home: { name: home.name, score: 0, shots: 0, possession: 50 },
     away: { name: away.name, score: 0, shots: 0, possession: 50 },
     events: [{ minute: 0, side: "neutral", type: "info", text: "Bola rolando no estádio." }],
     finished: false,
+    seed: hashSeed(seed ?? `${home.id}-${away.id}-${Date.now()}`),
+    sides: {
+      home: { club: home, squad: home.squad.map((p) => ({ ...p })) },
+      away: { club: away, squad: away.squad.map((p) => ({ ...p })) },
+    },
   };
 }
 
 const CHANCE_TEXT = [
+  "chuta colocado no canto direito",
   "arrisca de fora da área",
-  "invade a área pela ponta",
+  "invade a área pela ponta e bate cruzado",
   "toca de calcanhar e finaliza",
-  "aparece livre no segundo pau",
+  "aparece livre no segundo pau e cabeceia",
   "cobra falta com veneno",
 ];
 
-/** Avança um minuto da partida. Retorna novo estado (imutável). */
-export function tickMinute(
-  state: MatchState,
-  home: SideRuntime,
-  away: SideRuntime,
-): MatchState {
-  if (state.finished) return state;
-  const minute = state.minute + 1;
+/** Drena stamina por minuto conforme postura e intensidade (pesa no 2º tempo). */
+function drainStamina(squad: Player[], tactic: Tactic, minute: number): Player[] {
+  const base = POSTURE_WEIGHTS[tactic.posture].drain * (0.9 + tactic.intensity / 20) * 0.32;
+  const fatigue = minute > 45 ? 1.25 : 1;
+  return squad.map((p) => {
+    const resistance = 0.7 + (p.attributes.physical / 100) * 0.6;
+    return {
+      ...p,
+      stamina: Math.max(15, p.stamina - (base * fatigue) / resistance),
+    };
+  });
+}
+
+/**
+ * ETAPA 2 — avança 1 minuto da partida.
+ * Posse por meio-campo + postura, chances ponderadas por atributos vs defesa,
+ * duelos individuais com RNG controlado, stamina viva e log textual.
+ */
+export function simulateMinute(
+  matchState: LiveMatchState,
+  tacticsP1: Tactic,
+  tacticsP2: Tactic,
+): LiveMatchState {
+  if (matchState.finished) return matchState;
+
+  const minute = matchState.minute + 1;
+  const rng = new Rng(matchState.seed + minute * 7919);
   const events: MatchEvent[] = [];
 
-  const sides: Array<["home" | "away", SideRuntime, SideRuntime]> = [
-    ["home", home, away],
-    ["away", away, home],
-  ];
+  // stamina do minuto antes de medir força
+  const homeSquad = drainStamina(matchState.sides.home.squad, tacticsP1, minute);
+  const awaySquad = drainStamina(matchState.sides.away.squad, tacticsP2, minute);
 
-  const next = {
-    ...state,
+  const homeSectors = sectorStrength(homeSquad);
+  const awaySectors = sectorStrength(awaySquad);
+
+  // ---- posse de bola: meio-campo x postura ----
+  const hMid = homeSectors.midfield * POSTURE_WEIGHTS[tacticsP1.posture].poss;
+  const aMid = awaySectors.midfield * POSTURE_WEIGHTS[tacticsP2.posture].poss;
+  const homePossession = Math.round(Math.max(25, Math.min(75, (hMid / (hMid + aMid)) * 100 * rng.jitter(0.05))));
+
+  const next: LiveMatchState = {
+    ...matchState,
     minute,
-    home: { ...state.home },
-    away: { ...state.away },
+    home: { ...matchState.home, possession: homePossession },
+    away: { ...matchState.away, possession: 100 - homePossession },
+    sides: {
+      home: { ...matchState.sides.home, squad: homeSquad },
+      away: { ...matchState.sides.away, squad: awaySquad },
+    },
   };
 
-  for (const [key, atk, def] of sides) {
-    const pAtk = { sectors: atk.sectors, tactic: atk.club.tactic };
-    const pDef = { sectors: def.sectors, tactic: def.club.tactic };
-    const homeBoost = key === "home" ? 1.06 : 1;
-    if (Math.random() < chanceProbability(pAtk, pDef) * homeBoost) {
-      next[key].shots += 1;
-      const scorer = pickScorer(atk.club);
-      if (Math.random() < conversion(atk.sectors, def.sectors)) {
-        next[key].score += 1;
-        events.push({
-          minute,
-          side: key,
-          type: "gol",
-          text: `GOL! ${scorer} marca para o ${atk.club.name}!`,
-        });
-      } else {
-        const saved = Math.random() < 0.55;
-        events.push({
-          minute,
-          side: key,
-          type: saved ? "defesa" : "chance",
-          text: saved
-            ? `${scorer} ${CHANCE_TEXT[Math.floor(Math.random() * CHANCE_TEXT.length)]}, mas o goleiro salva.`
-            : `${scorer} ${CHANCE_TEXT[Math.floor(Math.random() * CHANCE_TEXT.length)]} e leva perigo.`,
-        });
-      }
+  const sides = [
+    {
+      key: "home" as const,
+      tactic: tacticsP1,
+      oppTactic: tacticsP2,
+      sectors: homeSectors,
+      oppSectors: awaySectors,
+      squad: homeSquad,
+      oppSquad: awaySquad,
+      name: matchState.sides.home.club.name,
+      possession: homePossession,
+      homeBoost: 1.06,
+    },
+    {
+      key: "away" as const,
+      tactic: tacticsP2,
+      oppTactic: tacticsP1,
+      sectors: awaySectors,
+      oppSectors: homeSectors,
+      squad: awaySquad,
+      oppSquad: homeSquad,
+      name: matchState.sides.away.club.name,
+      possession: 100 - homePossession,
+      homeBoost: 1,
+    },
+  ];
+
+  for (const s of sides) {
+    const p = chanceProbability(
+      { sectors: s.sectors, tactic: s.tactic },
+      { sectors: s.oppSectors, tactic: s.oppTactic },
+      s.possession,
+    );
+    if (rng.next() >= p * s.homeBoost) continue;
+
+    const duel = resolveDuels(rng, s.squad, s.oppSquad, s.tactic);
+    const move = rng.pick(CHANCE_TEXT);
+
+    if (!duel.beatDefender) {
+      events.push({
+        minute,
+        side: s.key,
+        type: "falta",
+        text: `Minuto ${minute}: ${duel.finisher.name} tenta avançar, mas ${duel.defender?.name ?? "a defesa"} chega firme e corta o ataque.`,
+      });
+      continue;
+    }
+
+    next[s.key].shots += 1;
+
+    if (duel.goal) {
+      next[s.key].score += 1;
+      events.push({
+        minute,
+        side: s.key,
+        type: "gol",
+        text: `Minuto ${minute}: ${duel.finisher.name} ${move}... GOL do ${s.name}!`,
+      });
+    } else if (duel.saved) {
+      events.push({
+        minute,
+        side: s.key,
+        type: "defesa",
+        text: `Minuto ${minute}: ${duel.finisher.name} ${move}, mas ${duel.keeper?.name ?? "o goleiro"} faz grande defesa!`,
+      });
+    } else {
+      events.push({
+        minute,
+        side: s.key,
+        type: "chance",
+        text: `Minuto ${minute}: ${duel.finisher.name} ${move} e a bola passa perto do gol.`,
+      });
     }
   }
-
-  // posse baseada no meio-campo e postura
-  const hMid = home.sectors.midfield * POSTURE_WEIGHTS[home.club.tactic.posture].atk;
-  const aMid = away.sectors.midfield * POSTURE_WEIGHTS[away.club.tactic.posture].atk;
-  const hPos = Math.round((hMid / (hMid + aMid)) * 100);
-  next.home.possession = hPos;
-  next.away.possession = 100 - hPos;
 
   if (minute === 45) events.push({ minute, side: "neutral", type: "info", text: "Fim do primeiro tempo." });
   if (minute >= 90) {
@@ -165,21 +361,17 @@ export function tickMinute(
     next.finished = true;
   }
 
-  next.events = [...state.events, ...events];
+  next.events = [...matchState.events, ...events];
   return next;
 }
 
-function pickScorer(club: Club) {
-  const candidates = club.squad.filter((p) => p.position === "ATA" || p.position === "MEI");
-  const pool = candidates.length > 0 ? candidates : club.squad;
-  const weights = pool.map((p) => (p.position === "ATA" ? 3 : 1) * p.overall);
-  const total = weights.reduce((a, b) => a + b, 0);
-  let r = Math.random() * total;
-  for (let i = 0; i < pool.length; i += 1) {
-    r -= weights[i]!;
-    if (r <= 0) return pool[i]!.name;
-  }
-  return pool[0]!.name;
+/** Compatibilidade: usa as táticas atuais dos clubes em jogo. */
+export function tickMinute(
+  state: LiveMatchState,
+  home: SideRuntime,
+  away: SideRuntime,
+): LiveMatchState {
+  return simulateMinute(state, home.club.tactic, away.club.tactic);
 }
 
 /** Desgaste pós-partida: reduz stamina e aumenta wear conforme intensidade. */
