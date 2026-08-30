@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
 
 import { GameNav } from "@/components/game/GameNav";
+import { Pitch2D } from "@/components/match/Pitch2D";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -23,6 +24,7 @@ import {
 import type { Club, Posture } from "@/lib/game/types";
 import { closeX1Match, openX1Match, sendX1Command, syncX1Match } from "@/lib/game/x1.functions";
 import type { X1PublicState } from "@/lib/game/x1.types";
+import { toSimView } from "@/utils/simView";
 
 export const Route = createFileRoute("/x1")({
   head: () => ({
@@ -76,6 +78,7 @@ function X1Page() {
   const [error, setError] = useState<string | null>(null);
   const [session, setSession] = useState<{ matchId: string; sessionToken: string } | null>(null);
   const [match, setMatch] = useState<X1PublicState | null>(null);
+  const [awayClub, setAwayClub] = useState<Club | null>(null);
   const [outcome, setOutcome] = useState<{ payout: number; fee: number; result: string } | null>(null);
   const settledRef = useRef(false);
 
@@ -94,6 +97,7 @@ function X1Page() {
     const id = window.setTimeout(async () => {
       try {
         const opponent = matchmake(clubStrength(save.club));
+        setAwayClub(opponent);
         const res = await openMatch({ data: { home: save.club, away: opponent, stake } });
         if (cancelled) return;
         setSession({ matchId: res.matchId, sessionToken: res.sessionToken });
@@ -258,6 +262,20 @@ function X1Page() {
                     </div>
                   </div>
                   <Progress value={(match.minute / 90) * 100} />
+
+                  <Pitch2D
+                    sim={toSimView({
+                      minute: match.minute,
+                      finished: match.finished,
+                      home: match.home,
+                      away: match.away,
+                      homeSquad: save.club.squad,
+                      awaySquad: awayClub?.squad ?? save.club.squad,
+                      events: match.events,
+                    })}
+                    homeColor={save.club.identity?.primary ?? "#2563eb"}
+                    awayColor="#dc2626"
+                  />
 
                   {phase === "result" && outcome ? (
                     <div className="space-y-3">

@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { ClubBadge } from "@/components/club/ClubBadge";
+import { Pitch2D } from "@/components/match/Pitch2D";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,6 +14,7 @@ import { applyMatchWear, createMatch, sectorStrength, tickMinute, type LiveMatch
 import { generateOpponent } from "@/lib/game/generator";
 import { getIdentity } from "@/lib/game/identity";
 import { useGame } from "@/lib/game/store";
+import { toSimView } from "@/utils/simView";
 import type { Club, Posture } from "@/lib/game/types";
 
 export const Route = createFileRoute("/partida")({
@@ -137,6 +139,16 @@ function MatchPage() {
 
   const events = [...match.events].reverse();
 
+  const simView = toSimView({
+    minute: match.minute,
+    finished: match.finished,
+    home: match.home,
+    away: match.away,
+    homeSquad: match.sides.home.squad,
+    awaySquad: match.sides.away.squad,
+    events: match.events,
+  });
+
   return (
     <main className="min-h-screen bg-background px-4 py-8 md:px-8">
       <div className="mx-auto max-w-5xl space-y-6">
@@ -206,8 +218,15 @@ function MatchPage() {
           </CardContent>
         </Card>
 
+        <Pitch2D
+          sim={simView}
+          homeColor={getIdentity(homeClub).primary}
+          awayColor="#dc2626"
+        />
+
         <div className="grid gap-6 md:grid-cols-[1fr_320px]">
           <Card>
+
             <CardHeader>
               <CardTitle>Narração</CardTitle>
             </CardHeader>
