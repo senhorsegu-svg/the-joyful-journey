@@ -2,6 +2,8 @@ import { Link } from "@tanstack/react-router";
 
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
+import { getIdentity } from "@/lib/game/identity";
+import { useGame } from "@/lib/game/store";
 import type { Player } from "@/lib/game/types";
 
 export const TIER_STYLE: Record<Player["tier"], string> = {
@@ -17,12 +19,23 @@ const TIER_FRAME: Record<Player["tier"], string> = {
 };
 
 export function PlayerCard({ player }: { player: Player }) {
+  const [save] = useGame();
+  const identity = save ? getIdentity(save.club) : null;
+
   return (
     <Link
       to="/jogador/$id"
       params={{ id: player.id }}
       className={`block rounded-xl border-2 bg-card p-4 transition-transform hover:-translate-y-1 ${TIER_FRAME[player.tier]}`}
     >
+      <div
+        className="mb-3 h-1.5 w-full rounded-full"
+        style={
+          identity
+            ? { background: `linear-gradient(90deg, ${identity.primary}, ${identity.secondary})` }
+            : undefined
+        }
+      />
       <div className="flex items-start justify-between">
         <div>
           <p className="text-xs uppercase tracking-widest text-muted-foreground">{player.position}</p>

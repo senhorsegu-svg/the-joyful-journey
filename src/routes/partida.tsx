@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { ClubBadge } from "@/components/club/ClubBadge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Slider } from "@/components/ui/slider";
 import { applyMatchWear, createMatch, sectorStrength, tickMinute, type LiveMatchState } from "@/lib/game/engine";
 import { generateOpponent } from "@/lib/game/generator";
+import { getIdentity } from "@/lib/game/identity";
 import { useGame } from "@/lib/game/store";
 import type { Club, Posture } from "@/lib/game/types";
 
@@ -159,11 +161,14 @@ function MatchPage() {
         <Card>
           <CardContent className="pt-6">
             <div className="flex items-center justify-between gap-4">
-              <div className="flex-1 text-right">
-                <p className="text-lg font-semibold text-foreground">{homeClub.name}</p>
+              <div className="flex flex-1 items-center justify-end gap-3 text-right">
+                <div>
+                <p className="text-lg font-semibold text-foreground">{getIdentity(homeClub).name}</p>
                 <p className="text-xs text-muted-foreground">
                   {match.home.shots} finalizações · {match.home.possession}% posse
                 </p>
+                </div>
+                <ClubBadge identity={getIdentity(homeClub)} size={40} className="rounded-md" />
               </div>
               <div className="text-center">
                 <p className="text-4xl font-bold tabular-nums text-foreground">
