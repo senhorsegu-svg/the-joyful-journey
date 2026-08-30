@@ -211,40 +211,21 @@ function ClubPage() {
 
             <Card>
               <CardHeader>
-                <CardTitle>Centro de formação</CardTitle>
+                <CardTitle>Clube</CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
                 <p className="text-xs text-muted-foreground">
-                  Chances: 75% base · 20% médio · 5% craque. Custo {SCOUT_COST.toLocaleString("pt-BR")} moedas.
+                  Folha salarial semanal: {wages.toLocaleString("pt-BR")} moedas · próximo adversário:{" "}
+                  {opponent.name}
                 </p>
-                <Button
-                  className="w-full"
-                  onClick={() => {
-                    const res = scoutPlayer();
-                    setLastScout(
-                      "error" in res
-                        ? res.error
-                        : `${res.player.name} — ${res.player.position} · OVR ${res.player.overall} (${res.player.tier})`,
-                    );
-                  }}
-                >
-                  Revelar jovem
-                </Button>
-                {lastScout ? <p className="text-sm text-foreground">{lastScout}</p> : null}
                 <div className="grid grid-cols-2 gap-2">
-                  <Button variant="outline" onClick={recoverSquad}>
-                    Recuperar ({RECOVERY_COST.toLocaleString("pt-BR")})
+                  <Button variant="outline" asChild>
+                    <Link to="/elenco">Vitrine</Link>
                   </Button>
-                  <Button variant="outline" onClick={upgradeStadium}>
-                    Estádio ({(club.stadiumLevel * 8000).toLocaleString("pt-BR")})
+                  <Button variant="outline" asChild>
+                    <Link to="/formacao">Formação</Link>
                   </Button>
                 </div>
-                <p className="text-xs text-muted-foreground">
-                  Folha salarial semanal: {wages.toLocaleString("pt-BR")} moedas · próximo adversário: {opponent.name}
-                </p>
-                <Button variant="ghost" className="w-full" onClick={resetSave}>
-                  Reiniciar carreira
-                </Button>
               </CardContent>
             </Card>
 

@@ -10,11 +10,24 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ElencoRouteImport } from './routes/elenco'
+import { Route as FormacaoRouteImport } from './routes/formacao'
 import { Route as PartidaRouteImport } from './routes/partida'
+import { Route as JogadorIdRouteImport } from './routes/jogador.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ElencoRoute = ElencoRouteImport.update({
+  id: '/elenco',
+  path: '/elenco',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FormacaoRoute = FormacaoRouteImport.update({
+  id: '/formacao',
+  path: '/formacao',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PartidaRoute = PartidaRouteImport.update({
@@ -22,31 +35,48 @@ const PartidaRoute = PartidaRouteImport.update({
   path: '/partida',
   getParentRoute: () => rootRouteImport,
 } as any)
+const JogadorIdRoute = JogadorIdRouteImport.update({
+  id: '/jogador/$id',
+  path: '/jogador/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/elenco': typeof ElencoRoute
+  '/formacao': typeof FormacaoRoute
   '/partida': typeof PartidaRoute
+  '/jogador/$id': typeof JogadorIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/elenco': typeof ElencoRoute
+  '/formacao': typeof FormacaoRoute
   '/partida': typeof PartidaRoute
+  '/jogador/$id': typeof JogadorIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/elenco': typeof ElencoRoute
+  '/formacao': typeof FormacaoRoute
   '/partida': typeof PartidaRoute
+  '/jogador/$id': typeof JogadorIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/partida'
+  fullPaths: '/' | '/elenco' | '/formacao' | '/partida' | '/jogador/$id'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/partida'
-  id: '__root__' | '/' | '/partida'
+  to: '/' | '/elenco' | '/formacao' | '/partida' | '/jogador/$id'
+  id: '__root__' | '/' | '/elenco' | '/formacao' | '/partida' | '/jogador/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ElencoRoute: typeof ElencoRoute
+  FormacaoRoute: typeof FormacaoRoute
   PartidaRoute: typeof PartidaRoute
+  JogadorIdRoute: typeof JogadorIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -58,6 +88,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/elenco': {
+      id: '/elenco'
+      path: '/elenco'
+      fullPath: '/elenco'
+      preLoaderRoute: typeof ElencoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/formacao': {
+      id: '/formacao'
+      path: '/formacao'
+      fullPath: '/formacao'
+      preLoaderRoute: typeof FormacaoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/partida': {
       id: '/partida'
       path: '/partida'
@@ -65,12 +109,22 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PartidaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/jogador/$id': {
+      id: '/jogador/$id'
+      path: '/jogador/$id'
+      fullPath: '/jogador/$id'
+      preLoaderRoute: typeof JogadorIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ElencoRoute: ElencoRoute,
+  FormacaoRoute: FormacaoRoute,
   PartidaRoute: PartidaRoute,
+  JogadorIdRoute: JogadorIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
