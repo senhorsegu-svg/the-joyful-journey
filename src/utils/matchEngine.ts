@@ -220,7 +220,7 @@ export function simulateMinute(sim: MatchSim): MatchSim {
     const own = key === "home" ? share : 100 - share;
     const counter = counterBonus(atkTeam.posture, defTeam.posture);
     // contra-ataque contra time aberto gera mais chegadas limpas
-    const pressure = (0.055 + own / 900) * (counter > 0 ? 2.1 : 1);
+    const pressure = (0.08 + own / 700) * (counter > 0 ? 1.2 : 1);
     if (Math.random() >= pressure) continue;
 
     const finisherPool = atkTeam.starters.filter((p) => p.group === "ATK" || p.group === "MID");
