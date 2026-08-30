@@ -1,0 +1,86 @@
+import type { MatchPlayer, MatchPositionGroup, MatchTeam } from "./matchEngine";
+
+const FIRST = [
+  "Ravi",
+  "Tarcísio",
+  "Juliano",
+  "Nélson",
+  "Bruno",
+  "Caio",
+  "Wesley",
+  "Ademir",
+  "Fabinho",
+  "Ítalo",
+  "Kauan",
+  "Otávio",
+  "Rogério",
+  "Léo",
+  "Danilo",
+  "Mateus",
+];
+const LAST = [
+  "Barreto",
+  "Andrade",
+  "Fontes",
+  "Sampaio",
+  "Queiroz",
+  "Vilela",
+  "Moreira",
+  "Aragão",
+  "Bittencourt",
+  "Cerqueira",
+  "Rocha",
+  "Nogueira",
+  "Peixoto",
+  "Assunção",
+  "Teixeira",
+  "Bastos",
+];
+
+const SHAPE: MatchPositionGroup[] = ["GK", "DEF", "DEF", "DEF", "DEF", "MID", "MID", "MID", "MID", "ATK", "ATK"];
+const BENCH_SHAPE: MatchPositionGroup[] = ["DEF", "MID", "MID", "ATK", "GK"];
+
+function makePlayer(prefix: string, index: number, group: MatchPositionGroup, overall: number): MatchPlayer {
+  const spread = () => Math.round(overall - 6 + Math.random() * 12);
+  const base = spread();
+  return {
+    id: `${prefix}-${index}`,
+    name: `${FIRST[(index * 3) % FIRST.length]} ${LAST[(index * 5 + prefix.length) % LAST.length]}`,
+    group,
+    finishing: group === "ATK" ? Math.min(99, base + 6) : group === "GK" ? Math.max(20, base - 25) : base,
+    passing: group === "MID" ? Math.min(99, base + 5) : base,
+    defending: group === "GK" || group === "DEF" ? Math.min(99, base + 6) : Math.max(20, base - 8),
+    stamina: 100,
+  };
+}
+
+function buildTeam(
+  id: string,
+  name: string,
+  badge: string,
+  overall: number,
+  posture: MatchTeam["posture"],
+): MatchTeam {
+  return {
+    id,
+    name,
+    badge,
+    posture,
+    subsUsed: 0,
+    starters: SHAPE.map((group, i) => makePlayer(id, i, group, overall)),
+    bench: BENCH_SHAPE.map((group, i) => makePlayer(`${id}b`, i + 20, group, overall - 4)),
+  };
+}
+
+/** Favorito (overall 82, ofensivo) x zebra (overall 63, contra-ataque). */
+export function createDemoTeams(): { home: MatchTeam; away: MatchTeam } {
+  return {
+    home: buildTeam("fav", "Rio Verde FC", "RV", 82, "ofensiva"),
+    away: buildTeam("und", "Serra Azul EC", "SA", 63, "contra-ataque"),
+  };
+}
+
+export function teamOverall(team: MatchTeam) {
+  const vals = team.starters.map((p) => (p.finishing + p.passing + p.defending) / 3);
+  return Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
+}

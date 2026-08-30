@@ -1,0 +1,294 @@
+/**
+ * Match Engine (estilo Brasfoot/FM) — simulação minuto a minuto 1..90.
+ *
+ * Fórmulas (ver TASK):
+ *   Power_Mid      = Midfield_Attr + Tactical_Bonus + RNG(1,20) - Fatigue_Penalty
+ *   Attack_Power   = Finishing_Attr + Positional_Bonus + RNG(1,25)
+ *   Defense_Power  = GK_Defending  + Defense_Bonus    + RNG(1,25)
+ *   Attack > Defense                  -> GOL
+ *   |Attack - Defense| <= 6           -> DEFESAÇA / trave (chance clara)
+ *
+ * Stamina: começa em 100, cai 0.7/min (1.1/min em pressão/ultra-ofensivo).
+ * Abaixo de 50 os atributos sofrem debuff proporcional (até -20%).
+ */
+
+export type MatchPosture = "retranca" | "equilibrada" | "ofensiva" | "contra-ataque";
+
+export type MatchPositionGroup = "GK" | "DEF" | "MID" | "ATK";
+
+export interface MatchPlayer {
+  id: string;
+  name: string;
+  group: MatchPositionGroup;
+  finishing: number;
+  passing: number;
+  defending: number;
+  stamina: number; // 0-100
+}
+
+export interface MatchTeam {
+  id: string;
+  name: string;
+  badge: string; // emoji/inicial usada no escudo
+  posture: MatchPosture;
+  starters: MatchPlayer[]; // 11
+  bench: MatchPlayer[];
+  subsUsed: number;
+}
+
+export type MatchEventKind = "gol" | "defesa" | "falta" | "substituicao" | "info";
+
+export interface LiveEvent {
+  id: string;
+  minute: number;
+  side: "home" | "away" | "neutral";
+  kind: MatchEventKind;
+  text: string;
+}
+
+export type BallZone = "home-third" | "midfield" | "away-third";
+
+export interface MatchSim {
+  minute: number;
+  finished: boolean;
+  home: MatchTeam;
+  away: MatchTeam;
+  score: { home: number; away: number };
+  shots: { home: number; away: number };
+  possession: { home: number; away: number };
+  ballZone: BallZone;
+  events: LiveEvent[];
+}
+
+// ---------------- bônus táticos ----------------
+
+const POSTURE: Record<
+  MatchPosture,
+  { mid: number; atk: number; def: number; drain: number; label: string }
+> = {
+  retranca: { mid: -6, atk: -8, def: 14, drain: 0.7, label: "Ultra-Defensiva (Retranca)" },
+  equilibrada: { mid: 0, atk: 0, def: 0, drain: 0.7, label: "Equilibrada" },
+  ofensiva: { mid: 8, atk: 12, def: -10, drain: 1.1, label: "Ofensiva" },
+  "contra-ataque": { mid: -3, atk: 4, def: 8, drain: 0.7, label: "Contra-Ataque" },
+};
+
+export const POSTURE_OPTIONS = (Object.keys(POSTURE) as MatchPosture[]).map((value) => ({
+  value,
+  label: POSTURE[value].label,
+}));
+
+/** Contra-ataque contra time totalmente ofensivo: +20 na posse recuperada. */
+function counterBonus(mine: MatchPosture, theirs: MatchPosture) {
+  return mine === "contra-ataque" && theirs === "ofensiva" ? 20 : 0;
+}
+
+// ---------------- stamina / debuff ----------------
+
+/** Abaixo de 50 de stamina, performance cai proporcionalmente (até -20%). */
+export function staminaFactor(stamina: number) {
+  if (stamina >= 50) return 1;
+  const lack = Math.max(0, 50 - Math.max(0, stamina)) / 50; // 0..1
+  return 1 - lack * 0.2;
+}
+
+function eff(value: number, stamina: number) {
+  return value * staminaFactor(stamina);
+}
+
+function avgBy(team: MatchTeam, groups: MatchPositionGroup[], pick: (p: MatchPlayer) => number) {
+  const pool = team.starters.filter((p) => groups.includes(p.group));
+  if (pool.length === 0) return 45;
+  return pool.reduce((sum, p) => sum + eff(pick(p), p.stamina), 0) / pool.length;
+}
+
+function fatiguePenalty(team: MatchTeam) {
+  const pool = team.starters.filter((p) => p.group === "MID");
+  const list = pool.length ? pool : team.starters;
+  const avg = list.reduce((s, p) => s + p.stamina, 0) / list.length;
+  return Math.max(0, (100 - avg) * 0.15); // até ~13 pontos de penalidade
+}
+
+function keeper(team: MatchTeam) {
+  return team.starters.find((p) => p.group === "GK") ?? null;
+}
+
+const rng = (min: number, max: number) => min + Math.random() * (max - min);
+
+// ---------------- narração ----------------
+
+const MOVES = [
+  "chute rasteiro no canto direito",
+  "cabeçada firme no primeiro pau",
+  "finalização de fora da área",
+  "toque na saída do goleiro",
+  "bomba de canhota no ângulo",
+  "cruzamento rasteiro e chute de primeira",
+];
+
+const BUILDUP: Record<MatchPosture, string> = {
+  retranca: "Bola recuperada atrás e lançamento longo",
+  equilibrada: "Troca de passes no meio e infiltração",
+  ofensiva: "Pressão alta, roubada no campo adversário",
+  "contra-ataque": "Contra-ataque veloz",
+};
+
+let seq = 0;
+function evt(minute: number, side: LiveEvent["side"], kind: MatchEventKind, text: string): LiveEvent {
+  seq += 1;
+  return { id: `${minute}-${kind}-${seq}`, minute, side, kind, text };
+}
+
+// ---------------- ciclo de vida ----------------
+
+export function createMatchSim(home: MatchTeam, away: MatchTeam): MatchSim {
+  return {
+    minute: 0,
+    finished: false,
+    home,
+    away,
+    score: { home: 0, away: 0 },
+    shots: { home: 0, away: 0 },
+    possession: { home: 50, away: 50 },
+    ballZone: "midfield",
+    events: [evt(0, "neutral", "info", "Bola rolando! Times perfilados no gramado.")],
+  };
+}
+
+function drain(team: MatchTeam): MatchTeam {
+  const rate = POSTURE[team.posture].drain;
+  return {
+    ...team,
+    starters: team.starters.map((p) => ({ ...p, stamina: Math.max(5, p.stamina - rate) })),
+  };
+}
+
+/** Substituição rápida: entra o reserva com stamina cheia na mesma posição. */
+export function substitute(team: MatchTeam, outId: string, inId: string): MatchTeam {
+  if (team.subsUsed >= 5) return team;
+  const outIdx = team.starters.findIndex((p) => p.id === outId);
+  const inIdx = team.bench.findIndex((p) => p.id === inId);
+  if (outIdx < 0 || inIdx < 0) return team;
+  const starters = [...team.starters];
+  const bench = [...team.bench];
+  const outPlayer = starters[outIdx]!;
+  const inPlayer = { ...bench[inIdx]!, stamina: 100, group: outPlayer.group };
+  starters[outIdx] = inPlayer;
+  bench.splice(inIdx, 1);
+  return { ...team, starters, bench, subsUsed: team.subsUsed + 1 };
+}
+
+/** Avança 1 minuto aplicando as posturas atuais (podem mudar durante o jogo). */
+export function simulateMinute(sim: MatchSim): MatchSim {
+  if (sim.finished) return sim;
+
+  const minute = sim.minute + 1;
+  const home = drain(sim.home);
+  const away = drain(sim.away);
+  const events: LiveEvent[] = [];
+
+  // ---- duelo de meio-campo (posse) ----
+  const midHome =
+    avgBy(home, ["MID"], (p) => p.passing) +
+    POSTURE[home.posture].mid +
+    rng(1, 20) -
+    fatiguePenalty(home);
+  const midAway =
+    avgBy(away, ["MID"], (p) => p.passing) +
+    POSTURE[away.posture].mid +
+    rng(1, 20) -
+    fatiguePenalty(away);
+
+  const share = Math.max(28, Math.min(72, Math.round((midHome / (midHome + midAway)) * 100)));
+  const attackerKey: "home" | "away" = midHome >= midAway ? "home" : "away";
+
+  const next: MatchSim = {
+    ...sim,
+    minute,
+    home,
+    away,
+    possession: { home: share, away: 100 - share },
+    ballZone: attackerKey === "home" ? "away-third" : "home-third",
+    score: { ...sim.score },
+    shots: { ...sim.shots },
+    events: sim.events,
+  };
+
+  const atkTeam = attackerKey === "home" ? home : away;
+  const defTeam = attackerKey === "home" ? away : home;
+
+  // chance de chegada ao ataque naquele minuto
+  const pressure = 0.16 + (attackerKey === "home" ? share : 100 - share) / 420;
+  if (Math.random() < pressure) {
+    const finisherPool = atkTeam.starters.filter((p) => p.group === "ATK" || p.group === "MID");
+    const finisher =
+      finisherPool.sort((a, b) => eff(b.finishing, b.stamina) - eff(a.finishing, a.stamina))[
+        Math.floor(Math.random() * Math.min(3, finisherPool.length))
+      ] ?? atkTeam.starters[0]!;
+
+    const attackPower =
+      eff(finisher.finishing, finisher.stamina) +
+      POSTURE[atkTeam.posture].atk +
+      counterBonus(atkTeam.posture, defTeam.posture) +
+      rng(1, 25);
+
+    const gk = keeper(defTeam);
+    const defensePower =
+      eff(gk ? gk.defending : 45, gk ? gk.stamina : 100) +
+      avgBy(defTeam, ["DEF"], (p) => p.defending) * 0.35 +
+      POSTURE[defTeam.posture].def +
+      rng(1, 25);
+
+    const move = MOVES[Math.floor(Math.random() * MOVES.length)]!;
+    const buildup = BUILDUP[atkTeam.posture];
+    next.shots[attackerKey] += 1;
+
+    if (attackPower > defensePower) {
+      next.score[attackerKey] += 1;
+      events.push(
+        evt(
+          minute,
+          attackerKey,
+          "gol",
+          `${buildup}! ${finisher.name} solta o ${move}... GOL do ${atkTeam.name}!`,
+        ),
+      );
+    } else if (defensePower - attackPower <= 6) {
+      events.push(
+        evt(
+          minute,
+          attackerKey,
+          "defesa",
+          `${buildup}. ${finisher.name} tenta o ${move}, mas ${gk?.name ?? "o goleiro"} salva — DEFESAÇA!`,
+        ),
+      );
+    } else {
+      events.push(
+        evt(
+          minute,
+          attackerKey,
+          "falta",
+          `${buildup}, porém a defesa do ${defTeam.name} intercepta e o árbitro marca a falta.`,
+        ),
+      );
+    }
+  }
+
+  if (minute === 45) events.push(evt(minute, "neutral", "info", "Fim do primeiro tempo."));
+  if (minute >= 90) {
+    events.push(evt(minute, "neutral", "info", "Fim de jogo! Apito final do árbitro."));
+    next.finished = true;
+  }
+
+  next.events = [...sim.events, ...events];
+  return next;
+}
+
+export function pushSubEvent(sim: MatchSim, side: "home" | "away", outName: string, inName: string): MatchSim {
+  return {
+    ...sim,
+    events: [
+      ...sim.events,
+      evt(sim.minute, side, "substituicao", `Substituição: sai ${outName}, entra ${inName}.`),
+    ],
+  };
+}
