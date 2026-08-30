@@ -1,6 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 
+import { GameNav } from "@/components/game/GameNav";
+import { TIER_STYLE } from "@/components/game/PlayerCard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -9,17 +11,8 @@ import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
 import { sectorStrength } from "@/lib/game/engine";
-import type { Player, Posture, Tactic } from "@/lib/game/types";
-import {
-  RECOVERY_COST,
-  SCOUT_COST,
-  recoverSquad,
-  resetSave,
-  scoutPlayer,
-  sellPlayer,
-  upgradeStadium,
-  useGame,
-} from "@/lib/game/store";
+import type { Posture, Tactic } from "@/lib/game/types";
+import { sellPlayer, useGame } from "@/lib/game/store";
 
 export const Route = createFileRoute("/")({
   head: () => ({
