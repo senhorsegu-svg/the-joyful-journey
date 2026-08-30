@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { GameNav } from "@/components/game/GameNav";
 import { LiveTacticsPanel } from "@/components/match/LiveTacticsPanel";
 import { MatchLogFeed } from "@/components/match/MatchLogFeed";
-import { RadarPitch } from "@/components/match/RadarPitch";
+import { Pitch2D } from "@/components/match/Pitch2D";
 import { Scoreboard } from "@/components/match/Scoreboard";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -80,6 +80,22 @@ function MatchDashboard() {
     });
   };
 
+  /** Avança minutos até surgir uma nova finalização (ou o fim do jogo). */
+  const skipToNextChance = () => {
+    setRunning(false);
+    setSim((prev) => {
+      if (!prev) return prev;
+      const baseShots = prev.shots.home + prev.shots.away;
+      let s = prev;
+      let guard = 0;
+      while (!s.finished && s.shots.home + s.shots.away === baseShots && guard < 90) {
+        s = simulateMinute(aiAdjust(s));
+        guard += 1;
+      }
+      return s;
+    });
+  };
+
   const setPosture = (posture: MatchPosture) =>
     setSim((prev) => (prev ? { ...prev, home: { ...prev.home, posture } } : prev));
 
@@ -129,11 +145,16 @@ function MatchDashboard() {
               onToggle={() => setRunning((r) => !r)}
               onSpeed={setSpeed}
               onSkip={skipToEnd}
+              onSkipChance={skipToNextChance}
               homeIdentity={identity}
             />
             <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
               <div className="space-y-6">
-                <RadarPitch sim={sim} />
+                <Pitch2D
+                  sim={sim}
+                  homeColor={identity?.primary ?? "#2563eb"}
+                  awayColor="#dc2626"
+                />
                 <MatchLogFeed sim={sim} />
               </div>
               <div className="space-y-6">

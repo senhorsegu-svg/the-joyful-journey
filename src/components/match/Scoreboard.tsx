@@ -19,6 +19,7 @@ interface Props {
   onToggle: () => void;
   onSpeed: (ms: number) => void;
   onSkip: () => void;
+  onSkipChance?: () => void;
   homeIdentity?: ClubIdentity | null | undefined;
   awayIdentity?: ClubIdentity | null | undefined;
 }
@@ -30,6 +31,7 @@ export function Scoreboard({
   onToggle,
   onSpeed,
   onSkip,
+  onSkipChance,
   homeIdentity,
   awayIdentity,
 }: Props) {
@@ -75,6 +77,11 @@ export function Scoreboard({
               {s.label}
             </Button>
           ))}
+          {onSkipChance && (
+            <Button size="sm" variant="secondary" onClick={onSkipChance} disabled={sim.finished}>
+              Próxima chance
+            </Button>
+          )}
           <Button size="sm" variant="outline" onClick={onSkip} disabled={sim.finished}>
             Pular para o fim
           </Button>
