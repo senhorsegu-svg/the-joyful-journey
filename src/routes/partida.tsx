@@ -206,8 +206,15 @@ function MatchPage() {
           </CardContent>
         </Card>
 
+        <Pitch2D
+          sim={simView}
+          homeColor={getIdentity(homeClub).primary}
+          awayColor="#dc2626"
+        />
+
         <div className="grid gap-6 md:grid-cols-[1fr_320px]">
           <Card>
+
             <CardHeader>
               <CardTitle>Narração</CardTitle>
             </CardHeader>
