@@ -181,8 +181,8 @@ function resolveDuels(rng: Rng, attackSquad: Player[], defenceSquad: Player[], t
 
   // Duelo 2: finalização vs goleiro
   const shot = finisher.attributes.finishing * condition(finisher) * rng.jitter(0.25);
-  const save = (keeper ? keeper.attributes.defending * condition(keeper) : 35) * 2.5 * rng.jitter(0.2);
-  const goalChance = Math.max(0.05, Math.min(0.55, shot / (shot + save)));
+  const save = (keeper ? keeper.attributes.defending * condition(keeper) : 35) * 3.4 * rng.jitter(0.2);
+  const goalChance = Math.max(0.05, Math.min(0.4, shot / (shot + save)));
   const goal = rng.next() < goalChance;
   return { finisher, defender, keeper, beatDefender: true, goal, saved: !goal && rng.next() < 0.6 };
 }
