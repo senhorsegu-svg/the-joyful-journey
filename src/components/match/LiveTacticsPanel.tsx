@@ -1,0 +1,85 @@
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { POSTURE_OPTIONS, type MatchPlayer, type MatchPosture, type MatchTeam } from "@/utils/matchEngine";
+
+interface Props {
+  team: MatchTeam;
+  onPosture: (posture: MatchPosture) => void;
+  onSub: (outId: string, inId: string) => void;
+  disabled?: boolean;
+}
+
+export function LiveTacticsPanel({ team, onPosture, onSub, disabled }: Props) {
+  const benchFor = (p: MatchPlayer) =>
+    team.bench.find((b) => b.group === p.group) ?? team.bench[0] ?? null;
+
+  return (
+    <Card>
+      <CardHeader className="pb-2">
+        <CardTitle className="text-base">Táticas ao vivo — {team.name}</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="space-y-2">
+          <Label>Postura tática</Label>
+          <Tabs value={team.posture} onValueChange={(v) => onPosture(v as MatchPosture)}>
+            <TabsList className="grid h-auto w-full grid-cols-2 gap-1">
+              {POSTURE_OPTIONS.map((p) => (
+                <TabsTrigger key={p.value} value={p.value} className="text-xs whitespace-normal">
+                  {p.label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
+        </div>
+
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <Label>Titulares e fôlego</Label>
+            <span className="text-xs text-muted-foreground">Subs: {team.subsUsed}/5</span>
+          </div>
+          <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
+            {team.starters.map((p) => {
+              const sub = benchFor(p);
+              return (
+                <div key={p.id} className="flex items-center gap-2">
+                  <span className="w-8 shrink-0 text-[10px] font-semibold text-muted-foreground">{p.group}</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-xs text-foreground">{p.name}</p>
+                    <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted">
+                      <div
+                        className="h-full rounded-full transition-all"
+                        style={{
+                          width: `${Math.max(4, p.stamina)}%`,
+                          backgroundColor:
+                            p.stamina > 65
+                              ? "var(--chart-2)"
+                              : p.stamina > 40
+                                ? "var(--chart-4)"
+                                : "var(--destructive)",
+                        }}
+                      />
+                    </div>
+                  </div>
+                  <span className="w-8 shrink-0 text-right text-[10px] tabular-nums text-muted-foreground">
+                    {Math.round(p.stamina)}
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-7 px-2 text-[10px]"
+                    disabled={disabled || !sub || team.subsUsed >= 5}
+                    onClick={() => sub && onSub(p.id, sub.id)}
+                  >
+                    🔁
+                  </Button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
