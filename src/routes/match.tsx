@@ -198,7 +198,7 @@ function MatchDashboard() {
               onSkipChance={skipToNextChance}
               homeIdentity={identity}
             />
-            <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+            <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
               <div className="space-y-6">
                 <Pitch2D
                   sim={sim}
