@@ -174,6 +174,17 @@ function MatchDashboard() {
               <Button onClick={startDemo}>Iniciar partida demo</Button>
             </CardContent>
           </Card>
+        ) : null}
+
+        {!sim ? (
+          <div className="max-w-2xl">
+            <TeamInstructions
+              instructions={instructions}
+              starters={createDemoTeams().home.starters}
+              onChange={setInstructions}
+              onSave={saveInstructions}
+            />
+          </div>
         ) : (
           <>
             <Scoreboard
