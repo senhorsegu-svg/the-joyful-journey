@@ -12,6 +12,8 @@
  * Abaixo de 50 os atributos sofrem debuff proporcional (até -20%).
  */
 
+import { getRole, roleMod, type PlayerRoleId } from "./playerRoles";
+
 export type MatchPosture = "retranca" | "equilibrada" | "ofensiva" | "contra-ataque";
 
 export type MatchPositionGroup = "GK" | "DEF" | "MID" | "ATK";
@@ -24,6 +26,8 @@ export interface MatchPlayer {
   passing: number;
   defending: number;
   stamina: number; // 0-100
+  /** Função tática individual (estilo FM). */
+  role?: PlayerRoleId;
 }
 
 export interface MatchTeam {
@@ -95,10 +99,37 @@ function eff(value: number, stamina: number) {
   return value * staminaFactor(stamina);
 }
 
-function avgBy(team: MatchTeam, groups: MatchPositionGroup[], pick: (p: MatchPlayer) => number) {
+/** Atributo efetivo: base x função tática x fôlego. */
+function attr(p: MatchPlayer, key: "finishing" | "passing" | "defending") {
+  return eff(p[key] * roleMod(p.group, p.role, key), p.stamina);
+}
+
+function avgBy(team: MatchTeam, groups: MatchPositionGroup[], key: "finishing" | "passing" | "defending") {
   const pool = team.starters.filter((p) => groups.includes(p.group));
   if (pool.length === 0) return 45;
-  return pool.reduce((sum, p) => sum + eff(pick(p), p.stamina), 0) / pool.length;
+  return pool.reduce((sum, p) => sum + attr(p, key), 0) / pool.length;
+}
+
+function hasRole(team: MatchTeam, id: PlayerRoleId) {
+  return team.starters.some((p) => p.role === id);
+}
+
+/**
+ * Sinergias de função: through-balls (Organizador Avançado + Finalizador) e
+ * duelos de corredor (Lateral Atacante exposto contra Extremo veloz).
+ */
+function roleSynergy(atk: MatchTeam, def: MatchTeam) {
+  let chance = 1;
+  let power = 0;
+  if (hasRole(atk, "atk-finalizador") && hasRole(atk, "mid-organizador-avancado")) {
+    chance *= 1.15; // bola em profundidade para o finalizador
+    power += 3;
+  }
+  if (hasRole(atk, "mid-extremo") && hasRole(def, "def-lateral-atacante")) {
+    chance *= 1.18; // 1v1 nas costas do lateral adiantado
+    power += 4;
+  }
+  return { chance, power };
 }
 
 function fatiguePenalty(team: MatchTeam) {
@@ -158,7 +189,10 @@ function drain(team: MatchTeam): MatchTeam {
   const rate = POSTURE[team.posture].drain;
   return {
     ...team,
-    starters: team.starters.map((p) => ({ ...p, stamina: Math.max(5, p.stamina - rate) })),
+    starters: team.starters.map((p) => ({
+      ...p,
+      stamina: Math.max(5, p.stamina - rate * getRole(p.group, p.role).stamina),
+    })),
   };
 }
 
@@ -188,12 +222,12 @@ export function simulateMinute(sim: MatchSim): MatchSim {
 
   // ---- duelo de meio-campo (posse) ----
   const midHome =
-    avgBy(home, ["MID"], (p) => p.passing) +
+    avgBy(home, ["MID"], "passing") +
     POSTURE[home.posture].mid +
     rng(1, 20) -
     fatiguePenalty(home);
   const midAway =
-    avgBy(away, ["MID"], (p) => p.passing) +
+    avgBy(away, ["MID"], "passing") +
     POSTURE[away.posture].mid +
     rng(1, 20) -
     fatiguePenalty(away);
@@ -219,26 +253,28 @@ export function simulateMinute(sim: MatchSim): MatchSim {
     const defTeam = key === "home" ? away : home;
     const own = key === "home" ? share : 100 - share;
     const counter = counterBonus(atkTeam.posture, defTeam.posture);
+    const synergy = roleSynergy(atkTeam, defTeam);
     // contra-ataque contra time aberto gera mais chegadas limpas
-    const pressure = (0.08 + own / 700) * (counter > 0 ? 1.2 : 1);
+    const pressure = (0.08 + own / 700) * (counter > 0 ? 1.2 : 1) * synergy.chance;
     if (Math.random() >= pressure) continue;
 
     const finisherPool = atkTeam.starters.filter((p) => p.group === "ATK" || p.group === "MID");
     const finisher =
-      finisherPool.sort((a, b) => eff(b.finishing, b.stamina) - eff(a.finishing, a.stamina))[
+      finisherPool.sort((a, b) => attr(b, "finishing") - attr(a, "finishing"))[
         Math.floor(Math.random() * Math.min(3, finisherPool.length))
       ] ?? atkTeam.starters[0]!;
 
     const attackPower =
-      eff(finisher.finishing, finisher.stamina) +
+      attr(finisher, "finishing") +
       POSTURE[atkTeam.posture].atk +
       counter +
+      synergy.power +
       rng(1, 25);
 
     const gk = keeper(defTeam);
     const defensePower =
-      eff(gk ? gk.defending : 45, gk ? gk.stamina : 100) +
-      avgBy(defTeam, ["DEF"], (p) => p.defending) * 0.4 +
+      (gk ? attr(gk, "defending") : 45) +
+      avgBy(defTeam, ["DEF"], "defending") * 0.4 +
       4 + // organização defensiva do bloco
       POSTURE[defTeam.posture].def +
       rng(1, 25);
