@@ -53,7 +53,7 @@ export function AutoTacticsBar({ onRun, onConfirm, onUndo }: Props) {
     if (coins < costOf(mode)) {
       toast.error("Saldo insuficiente de moedas", {
         description: "Ganhe partidas X1 ou venda atletas no mercado para recarregar.",
-        action: { label: "Ir ao X1", onClick: () => { window.location.href = "/x1"; } },
+        action: { label: "Ir ao X1", onClick: () => { window.location.href = "/match?mode=x1"; } },
       });
       return;
     }
