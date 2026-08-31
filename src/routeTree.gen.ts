@@ -10,23 +10,15 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as ClubeRouteImport } from './routes/clube'
 import { Route as ElencoRouteImport } from './routes/elenco'
 import { Route as FormacaoRouteImport } from './routes/formacao'
 import { Route as MatchRouteImport } from './routes/match'
-import { Route as PartidaRouteImport } from './routes/partida'
 import { Route as TaticasRouteImport } from './routes/taticas'
-import { Route as X1RouteImport } from './routes/x1'
 import { Route as JogadorIdRouteImport } from './routes/jogador.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ClubeRoute = ClubeRouteImport.update({
-  id: '/clube',
-  path: '/clube',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ElencoRoute = ElencoRouteImport.update({
@@ -44,19 +36,9 @@ const MatchRoute = MatchRouteImport.update({
   path: '/match',
   getParentRoute: () => rootRouteImport,
 } as any)
-const PartidaRoute = PartidaRouteImport.update({
-  id: '/partida',
-  path: '/partida',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const TaticasRoute = TaticasRouteImport.update({
   id: '/taticas',
   path: '/taticas',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const X1Route = X1RouteImport.update({
-  id: '/x1',
-  path: '/x1',
   getParentRoute: () => rootRouteImport,
 } as any)
 const JogadorIdRoute = JogadorIdRouteImport.update({
@@ -67,83 +49,51 @@ const JogadorIdRoute = JogadorIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/clube': typeof ClubeRoute
   '/elenco': typeof ElencoRoute
   '/formacao': typeof FormacaoRoute
   '/match': typeof MatchRoute
-  '/partida': typeof PartidaRoute
   '/taticas': typeof TaticasRoute
-  '/x1': typeof X1Route
   '/jogador/$id': typeof JogadorIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/clube': typeof ClubeRoute
   '/elenco': typeof ElencoRoute
   '/formacao': typeof FormacaoRoute
   '/match': typeof MatchRoute
-  '/partida': typeof PartidaRoute
   '/taticas': typeof TaticasRoute
-  '/x1': typeof X1Route
   '/jogador/$id': typeof JogadorIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/clube': typeof ClubeRoute
   '/elenco': typeof ElencoRoute
   '/formacao': typeof FormacaoRoute
   '/match': typeof MatchRoute
-  '/partida': typeof PartidaRoute
   '/taticas': typeof TaticasRoute
-  '/x1': typeof X1Route
   '/jogador/$id': typeof JogadorIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    | '/'
-    | '/clube'
-    | '/elenco'
-    | '/formacao'
-    | '/match'
-    | '/partida'
-    | '/taticas'
-    | '/x1'
-    | '/jogador/$id'
+    '/' | '/elenco' | '/formacao' | '/match' | '/taticas' | '/jogador/$id'
   fileRoutesByTo: FileRoutesByTo
-  to:
-    | '/'
-    | '/clube'
-    | '/elenco'
-    | '/formacao'
-    | '/match'
-    | '/partida'
-    | '/taticas'
-    | '/x1'
-    | '/jogador/$id'
+  to: '/' | '/elenco' | '/formacao' | '/match' | '/taticas' | '/jogador/$id'
   id:
     | '__root__'
     | '/'
-    | '/clube'
     | '/elenco'
     | '/formacao'
     | '/match'
-    | '/partida'
     | '/taticas'
-    | '/x1'
     | '/jogador/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  ClubeRoute: typeof ClubeRoute
   ElencoRoute: typeof ElencoRoute
   FormacaoRoute: typeof FormacaoRoute
   MatchRoute: typeof MatchRoute
-  PartidaRoute: typeof PartidaRoute
   TaticasRoute: typeof TaticasRoute
-  X1Route: typeof X1Route
   JogadorIdRoute: typeof JogadorIdRoute
 }
 
@@ -154,13 +104,6 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/clube': {
-      id: '/clube'
-      path: '/clube'
-      fullPath: '/clube'
-      preLoaderRoute: typeof ClubeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/elenco': {
@@ -184,25 +127,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MatchRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/partida': {
-      id: '/partida'
-      path: '/partida'
-      fullPath: '/partida'
-      preLoaderRoute: typeof PartidaRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/taticas': {
       id: '/taticas'
       path: '/taticas'
       fullPath: '/taticas'
       preLoaderRoute: typeof TaticasRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/x1': {
-      id: '/x1'
-      path: '/x1'
-      fullPath: '/x1'
-      preLoaderRoute: typeof X1RouteImport
       parentRoute: typeof rootRouteImport
     }
     '/jogador/$id': {
@@ -217,13 +146,10 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  ClubeRoute: ClubeRoute,
   ElencoRoute: ElencoRoute,
   FormacaoRoute: FormacaoRoute,
   MatchRoute: MatchRoute,
-  PartidaRoute: PartidaRoute,
   TaticasRoute: TaticasRoute,
-  X1Route: X1Route,
   JogadorIdRoute: JogadorIdRoute,
 }
 export const routeTree = rootRouteImport
