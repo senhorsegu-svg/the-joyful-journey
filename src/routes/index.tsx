@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 
 
+import { ClubSettingsForm } from "@/components/club/ClubSettingsForm";
 import { GameNav } from "@/components/game/GameNav";
 import { TIER_STYLE } from "@/components/game/PlayerCard";
 import { Badge } from "@/components/ui/badge";
@@ -11,6 +12,7 @@ import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
 import { sectorStrength } from "@/lib/game/engine";
+import { getIdentity } from "@/lib/game/identity";
 import type { Posture, Tactic } from "@/lib/game/types";
 import { sellPlayer, useGame } from "@/lib/game/store";
 
