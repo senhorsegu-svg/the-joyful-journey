@@ -2,6 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
+import { PlayerProfileModal } from "@/components/club/PlayerProfileModal";
+import { SquadTable } from "@/components/club/SquadTable";
 import { GameNav } from "@/components/game/GameNav";
 import { RoleSelector } from "@/components/lineup/RoleSelector";
 import { BenchPanel, FormationPitch } from "@/components/tactics/FormationPitch";
@@ -26,6 +28,12 @@ import {
 import { FORMATIONS, getFormation, positionFit, type FormationId } from "@/utils/formations";
 import type { MatchPlayer } from "@/utils/matchEngine";
 import type { PlayerRoleId } from "@/utils/playerRoles";
+import {
+  loadContracts,
+  renewalCost,
+  saveContracts,
+  type ContractMap,
+} from "@/utils/playerProfile";
 import {
   DEFAULT_INSTRUCTIONS,
   saveInstructions,
@@ -61,6 +69,8 @@ function TacticsHub() {
   const [setup, setSetup] = useState<ClubTacticSetup | null>(null);
   const [instructions, setInstructions] = useState<Instructions>(DEFAULT_INSTRUCTIONS);
   const [dirty, setDirty] = useState(false);
+  const [contracts, setContracts] = useState<ContractMap>({});
+  const [profileId, setProfileId] = useState<string | null>(null);
 
   // estado persistido é lido após a hidratação (localStorage)
   useEffect(() => {
@@ -68,6 +78,7 @@ function TacticsHub() {
     setSquad(state.squad);
     setSetup(state.setup);
     setInstructions(state.instructions);
+    setContracts(loadContracts(state.squad));
   }, []);
 
   const formation = getFormation(setup?.formation);
@@ -123,6 +134,57 @@ function TacticsHub() {
     const bench2 = [id, ...setup.bench.filter((b) => b !== id)];
     setSetup({ ...setup, bench: bench2 });
     setDirty(true);
+  };
+
+  const renew = (playerId: string, games: number) => {
+    setContracts((prev) => {
+      const current = prev[playerId];
+      if (!current) return prev;
+      const next: ContractMap = {
+        ...prev,
+        [playerId]: {
+          ...current,
+          gamesLeft: current.gamesLeft + games,
+          gamesTotal: Math.max(current.gamesTotal, current.gamesLeft + games),
+        },
+      };
+      saveContracts(next);
+      toast.success("Contrato renovado", {
+        description: `+${games} jogos por ${renewalCost(current, games).toLocaleString("pt-BR")} moedas.`,
+      });
+      return next;
+    });
+  };
+
+  /** Troca a titularidade entre dois jogadores do elenco (titular <-> reserva ou dois titulares). */
+  const swapPlayers = (aId: string, bId: string) => {
+    if (!setup) return;
+    const ia = setup.starters.indexOf(aId);
+    const ib = setup.starters.indexOf(bId);
+    if (ia >= 0 && ib >= 0) {
+      swapStarters(ia, ib);
+      return;
+    }
+    const slot = ia >= 0 ? ia : ib;
+    const benchId = ia >= 0 ? bId : aId;
+    if (slot < 0 || !setup.bench.includes(benchId)) return;
+    substitute(slot, benchId);
+    toast.success("Titularidade trocada", { description: "O campo 2D já refletiu a mudança." });
+  };
+
+  const release = (playerId: string) => {
+    if (!setup) return;
+    const player = byId.get(playerId);
+    setSquad((prev) => prev.filter((p) => p.id !== playerId));
+    setSetup({
+      ...setup,
+      starters: setup.starters.map((id) => (id === playerId ? (setup.bench[0] ?? "") : id)),
+      bench: setup.bench.filter((id) => id !== playerId && id !== setup.bench[0]),
+    });
+    setDirty(true);
+    toast.success("Jogador dispensado", {
+      description: `${player?.name ?? "Jogador"} saiu do elenco e as moedas foram creditadas.`,
+    });
   };
 
   const changeRole = (playerId: string, role: PlayerRoleId) => {
@@ -207,13 +269,17 @@ function TacticsHub() {
                 bench={setup.bench}
                 onSwapStarters={swapStarters}
                 onSubstitute={substitute}
+                onProfile={setProfileId}
               />
             </CardContent>
           </Card>
 
           <div className="space-y-6">
             <Tabs defaultValue="funcoes">
-              <TabsList className="grid w-full grid-cols-2">
+              <TabsList className="grid w-full grid-cols-3">
+                <TabsTrigger value="elenco" className="text-xs">
+                  Elenco Completo
+                </TabsTrigger>
                 <TabsTrigger value="funcoes" className="text-xs">
                   Funções Individuais
                 </TabsTrigger>
@@ -221,6 +287,24 @@ function TacticsHub() {
                   Instruções da Equipe
                 </TabsTrigger>
               </TabsList>
+
+              <TabsContent value="elenco" className="mt-4">
+                <Card>
+                  <CardHeader className="pb-3">
+                    <CardTitle className="text-base">Elenco completo</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <SquadTable
+                      squad={squad}
+                      starterIds={setup.starters}
+                      contracts={contracts}
+                      onProfile={setProfileId}
+                      onCompare={setProfileId}
+                      onRenew={renew}
+                    />
+                  </CardContent>
+                </Card>
+              </TabsContent>
 
               <TabsContent value="funcoes" className="mt-4">
                 <Card>
@@ -282,12 +366,32 @@ function TacticsHub() {
                 </Label>
               </CardHeader>
               <CardContent>
-                <BenchPanel bench={benchPlayers} squad={squad} onPromote={promote} />
+                <BenchPanel bench={benchPlayers} squad={squad} onPromote={promote} onProfile={setProfileId} />
               </CardContent>
             </Card>
           </div>
         </div>
       </div>
+
+      <PlayerProfileModal
+        open={profileId !== null}
+        onOpenChange={(o) => setProfileId(o ? profileId : null)}
+        player={profileId ? (byId.get(profileId) ?? null) : null}
+        squad={squad}
+        contracts={contracts}
+        isStarter={profileId ? setup.starters.includes(profileId) : false}
+        onRenew={renew}
+        onRelease={release}
+        onList={(id) =>
+          toast.info("Jogador listado no mercado", {
+            description: `${byId.get(id)?.name ?? "Jogador"} está disponível para transferência.`,
+          })
+        }
+        onSwap={(otherId) => {
+          if (profileId) swapPlayers(profileId, otherId);
+        }}
+        onChangeRole={changeRole}
+      />
     </main>
   );
 }
