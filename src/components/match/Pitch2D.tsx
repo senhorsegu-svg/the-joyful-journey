@@ -222,7 +222,7 @@ export function Pitch2D({
   simRef.current = sim;
 
   const starterKey = useMemo(
-    () => [...sim.home.starters, ...sim.away.starters].map((p) => p.id).join("|"),
+    () => [...sim.home.starters, ...sim.away.starters].map((p) => `${p.id}:${p.role ?? ""}`).join("|"),
     [sim.home.starters, sim.away.starters],
   );
 
