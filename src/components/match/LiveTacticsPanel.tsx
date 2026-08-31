@@ -49,10 +49,10 @@ export function LiveTacticsPanel({ team, onPosture, onSub, onRole, disabled }: P
                 <div key={p.id} className="flex items-start gap-2 rounded-md border border-border/60 p-2">
                   <span className="w-8 shrink-0 pt-0.5 text-[10px] font-semibold text-muted-foreground">{p.group}</span>
                   <div className="min-w-0 flex-1">
-                    <p className="flex items-center gap-1.5 truncate text-xs text-foreground">
+                    <div className="flex items-center gap-1.5 truncate text-xs text-foreground">
                       <span className="truncate">{p.name}</span>
                       <RoleBadge player={p} />
-                    </p>
+                    </div>
                     <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted">
                       <div
                         className="h-full rounded-full transition-all"
