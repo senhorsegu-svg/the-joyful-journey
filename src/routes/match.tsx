@@ -37,7 +37,7 @@ interface Search {
 
 export const Route = createFileRoute("/match")({
   validateSearch: (search: Record<string, unknown>): Search => ({
-    mode: isMatchMode(search.mode) ? search.mode : "simulation",
+    mode: isMatchMode(search["mode"]) ? search["mode"] : "simulation",
   }),
   head: () => ({
     meta: [
