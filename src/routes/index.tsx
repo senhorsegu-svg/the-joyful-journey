@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 
 
+import { ClubSettingsForm } from "@/components/club/ClubSettingsForm";
 import { GameNav } from "@/components/game/GameNav";
 import { TIER_STYLE } from "@/components/game/PlayerCard";
 import { Badge } from "@/components/ui/badge";
@@ -11,6 +12,7 @@ import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
 import { sectorStrength } from "@/lib/game/engine";
+import { getIdentity } from "@/lib/game/identity";
 import type { Posture, Tactic } from "@/lib/game/types";
 import { sellPlayer, useGame } from "@/lib/game/store";
 
@@ -79,7 +81,7 @@ function ClubPage() {
               <p className="text-xl font-semibold text-foreground">{club.coins.toLocaleString("pt-BR")}</p>
             </div>
             <Button asChild>
-              <Link to="/partida">Jogar partida</Link>
+              <Link to="/match" search={{ mode: "official" }}>Jogar partida</Link>
             </Button>
           </div>
         </header>
@@ -193,6 +195,18 @@ function ClubPage() {
                     <Progress value={value as number} />
                   </div>
                 ))}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Identidade do clube</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <p className="text-xs text-muted-foreground">
+                  Nome, sigla, escudo e cores — valem imediatamente em placares, banners e cards de atletas.
+                </p>
+                <ClubSettingsForm identity={getIdentity(club)} />
               </CardContent>
             </Card>
 

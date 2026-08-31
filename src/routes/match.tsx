@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { GameNav } from "@/components/game/GameNav";
@@ -212,9 +212,12 @@ function MatchDashboard() {
                   </div>
                 ) : null}
 
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3">
                   <Button onClick={start}>
-                    {mode === "simulation" ? "Iniciar treino livre" : "Inscrever e jogar"}
+                    {mode === "simulation" ? "Iniciar treino livre" : "Iniciar partida"}
+                  </Button>
+                  <Button variant="outline" asChild>
+                    <Link to="/taticas">Ajustar táticas</Link>
                   </Button>
                   <span className="text-xs text-muted-foreground">Saldo: 🪙 {balance}</span>
                 </div>
