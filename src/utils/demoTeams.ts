@@ -1,5 +1,6 @@
 import type { MatchPlayer, MatchPositionGroup, MatchTeam } from "./matchEngine";
 import type { PlayerRoleId } from "./playerRoles";
+import { DEFAULT_INSTRUCTIONS } from "./teamInstructions";
 
 const FIRST = [
   "Ravi",
@@ -82,6 +83,10 @@ function makePlayer(
     defending: group === "GK" || group === "DEF" ? Math.min(99, base + 6) : Math.max(20, base - 8),
     stamina: 100,
     role,
+    leadership: Math.max(20, Math.min(99, base + (group === "GK" || group === "DEF" ? 6 : 0) - 4 + ((index * 7) % 12))),
+    crossing: Math.max(20, Math.min(99, base - 6 + ((index * 5) % 16))),
+    setPiece: Math.max(20, Math.min(99, base - 8 + ((index * 11) % 20))),
+    foot: index % 3 === 0 ? "E" : "D",
   };
 }
 
@@ -98,6 +103,7 @@ function buildTeam(
     badge,
     posture,
     subsUsed: 0,
+    instructions: { ...DEFAULT_INSTRUCTIONS },
     starters: SHAPE.map((group, i) => makePlayer(id, i, group, overall, STARTER_ROLES[i])),
     bench: BENCH_SHAPE.map((group, i) => makePlayer(`${id}b`, i + 20, group, overall - 4, BENCH_ROLES[i])),
   };
