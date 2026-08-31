@@ -25,6 +25,7 @@ export type PlayerRoleId =
   | "mid-box-to-box"
   | "mid-regista"
   | "mid-organizador-avancado"
+  | "mid-meia-avancado"
   | "mid-extremo"
   | "mid-avancado-lateral"
   // ATK
@@ -48,9 +49,13 @@ export interface RoleBehavior {
   poacher?: boolean;
 }
 
+/** Categoria estrita de vaga: cada função pertence a exatamente uma. */
+export type RoleSlot = "GK" | "LATERAL" | "ZAGUEIRO" | "VOLANTE" | "MEIO_CAMPO" | "EXTREMO" | "ATACANTE";
+
 export interface PlayerRole {
   id: PlayerRoleId;
   group: MatchPositionGroup;
+  slot: RoleSlot;
   label: string;
   abbr: string;
   description: string;
@@ -181,6 +186,16 @@ export const ROLES: Record<PlayerRoleId, PlayerRole> = {
     "Quebra linhas com passes de ruptura e infiltra na entrada da área.",
     { passing: 1.15, finishing: 1.08 },
     1.15,
+    { roam: true },
+  ),
+  "mid-meia-avancado": role(
+    "mid-meia-avancado",
+    "MID",
+    "Meia Avançado",
+    "MEI-A",
+    "Infiltra na área e finaliza da meia-lua (+18% finalização).",
+    { finishing: 1.18, passing: 1.05, defending: 0.92 },
+    1.2,
     { roam: true },
   ),
   "mid-extremo": role(
