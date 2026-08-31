@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { GameNav } from "@/components/game/GameNav";
+import { TeamInstructions } from "@/components/tactics/TeamInstructions";
 import { LiveTacticsPanel } from "@/components/match/LiveTacticsPanel";
 import { MatchLogFeed } from "@/components/match/MatchLogFeed";
 import { Pitch2D } from "@/components/match/Pitch2D";
@@ -20,6 +21,12 @@ import {
   type MatchSim,
 } from "@/utils/matchEngine";
 import type { PlayerRoleId } from "@/utils/playerRoles";
+import {
+  DEFAULT_INSTRUCTIONS,
+  loadInstructions,
+  saveInstructions,
+  type TeamInstructions as Instructions,
+} from "@/utils/teamInstructions";
 
 export const Route = createFileRoute("/match")({
   head: () => ({
@@ -49,12 +56,24 @@ function MatchDashboard() {
   const [running, setRunning] = useState(false);
   const [speed, setSpeed] = useState(500);
   const timer = useRef<number | null>(null);
+  const [instructions, setInstructions] = useState<Instructions>(DEFAULT_INSTRUCTIONS);
+  const previewSquad = useMemo(() => createDemoTeams().home.starters, []);
+
+  // instruções persistidas no localStorage (lidas após a hidratação)
+  useEffect(() => {
+    setInstructions(loadInstructions());
+  }, []);
 
   const startDemo = useCallback(() => {
     const { home, away } = createDemoTeams();
-    setSim(createMatchSim(home, away));
+    setSim(createMatchSim({ ...home, instructions }, away));
     setRunning(false);
-  }, []);
+  }, [instructions]);
+
+  // qualquer ajuste tático entra em vigor na simulação em andamento
+  useEffect(() => {
+    setSim((prev) => (prev ? { ...prev, home: { ...prev.home, instructions } } : prev));
+  }, [instructions]);
 
   // clock controlado: um timeout por minuto, sem travar a UI.
   // Minutos de perigo ganham tempo extra para a jogada 2D se desenrolar.
@@ -156,6 +175,17 @@ function MatchDashboard() {
               <Button onClick={startDemo}>Iniciar partida demo</Button>
             </CardContent>
           </Card>
+        ) : null}
+
+        {!sim ? (
+          <div className="max-w-2xl">
+            <TeamInstructions
+              instructions={instructions}
+              starters={previewSquad}
+              onChange={setInstructions}
+              onSave={saveInstructions}
+            />
+          </div>
         ) : (
           <>
             <Scoreboard
@@ -168,7 +198,7 @@ function MatchDashboard() {
               onSkipChance={skipToNextChance}
               homeIdentity={identity}
             />
-            <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+            <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
               <div className="space-y-6">
                 <Pitch2D
                   sim={sim}
@@ -178,6 +208,12 @@ function MatchDashboard() {
                 <MatchLogFeed sim={sim} />
               </div>
               <div className="space-y-6">
+                <TeamInstructions
+                  instructions={instructions}
+                  starters={sim.home.starters}
+                  onChange={setInstructions}
+                  onSave={saveInstructions}
+                />
                 <LiveTacticsPanel team={sim.home} onPosture={setPosture} onSub={doSub} onRole={setRole} disabled={sim.finished} />
                 <Card>
                   <CardContent className="space-y-2 pt-6 text-xs text-muted-foreground">

@@ -13,6 +13,12 @@
  */
 
 import { getRole, roleMod, type PlayerRoleId } from "./playerRoles";
+import {
+  instructionEffects,
+  timeWastingChanceMul,
+  type InstructionEffects,
+  type TeamInstructions,
+} from "./teamInstructions";
 
 export type MatchPosture = "retranca" | "equilibrada" | "ofensiva" | "contra-ataque";
 
@@ -28,6 +34,14 @@ export interface MatchPlayer {
   stamina: number; // 0-100
   /** Função tática individual (estilo FM). */
   role?: PlayerRoleId | undefined;
+  /** Liderança / experiência (capitão). */
+  leadership?: number | undefined;
+  /** Qualidade de cruzamento (escanteios). */
+  crossing?: number | undefined;
+  /** Chute/curva em bolas paradas. */
+  setPiece?: number | undefined;
+  /** Pé dominante. */
+  foot?: "D" | "E" | undefined;
 }
 
 export interface MatchTeam {
@@ -38,6 +52,8 @@ export interface MatchTeam {
   starters: MatchPlayer[]; // 11
   bench: MatchPlayer[];
   subsUsed: number;
+  /** Instruções da equipe (estratégia, geral, ataque, defesa, bolas paradas). */
+  instructions?: TeamInstructions | undefined;
 }
 
 export type MatchEventKind = "gol" | "defesa" | "falta" | "substituicao" | "info";
@@ -185,8 +201,8 @@ export function createMatchSim(home: MatchTeam, away: MatchTeam): MatchSim {
   };
 }
 
-function drain(team: MatchTeam): MatchTeam {
-  const rate = POSTURE[team.posture].drain;
+function drain(team: MatchTeam, fx: InstructionEffects): MatchTeam {
+  const rate = POSTURE[team.posture].drain * fx.drain;
   return {
     ...team,
     starters: team.starters.map((p) => ({
@@ -216,19 +232,30 @@ export function simulateMinute(sim: MatchSim): MatchSim {
   if (sim.finished) return sim;
 
   const minute = sim.minute + 1;
-  const home = drain(sim.home);
-  const away = drain(sim.away);
+  const homeFx = instructionEffects(sim.home.instructions);
+  const awayFx = instructionEffects(sim.away.instructions);
+  const fxOf = (key: "home" | "away") => (key === "home" ? homeFx : awayFx);
+  const home = drain(sim.home, homeFx);
+  const away = drain(sim.away, awayFx);
   const events: LiveEvent[] = [];
+
+  // Cera nos últimos 20 minutos: o time que lidera reduz o volume de eventos.
+  const wasting = Math.min(
+    timeWastingChanceMul(sim.home.instructions, minute, sim.score.home - sim.score.away),
+    timeWastingChanceMul(sim.away.instructions, minute, sim.score.away - sim.score.home),
+  );
 
   // ---- duelo de meio-campo (posse) ----
   const midHome =
     avgBy(home, ["MID"], "passing") +
     POSTURE[home.posture].mid +
+    homeFx.mid +
     rng(1, 20) -
     fatiguePenalty(home);
   const midAway =
     avgBy(away, ["MID"], "passing") +
     POSTURE[away.posture].mid +
+    awayFx.mid +
     rng(1, 20) -
     fatiguePenalty(away);
 
@@ -252,10 +279,22 @@ export function simulateMinute(sim: MatchSim): MatchSim {
     const atkTeam = key === "home" ? home : away;
     const defTeam = key === "home" ? away : home;
     const own = key === "home" ? share : 100 - share;
-    const counter = counterBonus(atkTeam.posture, defTeam.posture);
+    const atkFx = fxOf(key);
+    const defFx = fxOf(key === "home" ? "away" : "home");
+    const defOpen =
+      defTeam.posture === "ofensiva" ||
+      defTeam.instructions?.general.mentality === "atacante" ||
+      defTeam.instructions?.general.mentality === "muito-ofensivo";
+    const counter = counterBonus(atkTeam.posture, defTeam.posture) + (defOpen ? atkFx.counter : 0);
     const synergy = roleSynergy(atkTeam, defTeam);
     // contra-ataque contra time aberto gera mais chegadas limpas
-    const pressure = (0.08 + own / 700) * (counter > 0 ? 1.2 : 1) * synergy.chance;
+    const pressure =
+      (0.08 + own / 700) *
+      (counter > 0 ? 1.2 : 1) *
+      synergy.chance *
+      atkFx.chance *
+      (2 - defFx.tackle) *
+      wasting;
     if (Math.random() >= pressure) continue;
 
     const finisherPool = atkTeam.starters.filter((p) => p.group === "ATK" || p.group === "MID");
@@ -265,10 +304,8 @@ export function simulateMinute(sim: MatchSim): MatchSim {
       ] ?? atkTeam.starters[0]!;
 
     const attackPower =
-      attr(finisher, "finishing") +
-      POSTURE[atkTeam.posture].atk +
-      counter +
-      synergy.power +
+      (attr(finisher, "finishing") + POSTURE[atkTeam.posture].atk + atkFx.atk + counter + synergy.power) *
+        atkFx.conversion +
       rng(1, 25);
 
     const gk = keeper(defTeam);
@@ -277,6 +314,7 @@ export function simulateMinute(sim: MatchSim): MatchSim {
       avgBy(defTeam, ["DEF"], "defending") * 0.4 +
       4 + // organização defensiva do bloco
       POSTURE[defTeam.posture].def +
+      defFx.def +
       rng(1, 25);
 
     const move = MOVES[Math.floor(Math.random() * MOVES.length)]!;
@@ -299,12 +337,16 @@ export function simulateMinute(sim: MatchSim): MatchSim {
         ),
       );
     } else {
+      // Desarmes agressivos param a jogada, mas cobram cartão com mais frequência.
+      const card = Math.random() < 0.18 * defFx.foul;
       events.push(
         evt(
           minute,
           key,
           "falta",
-          `${buildup}, porém a defesa do ${defTeam.name} intercepta e o árbitro marca a falta.`,
+          card
+            ? `${buildup}, mas a defesa do ${defTeam.name} chega dura na bola — falta e cartão amarelo.`
+            : `${buildup}, porém a defesa do ${defTeam.name} intercepta e o árbitro marca a falta.`,
         ),
       );
     }
