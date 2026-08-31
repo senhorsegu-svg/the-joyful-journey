@@ -40,6 +40,8 @@ export interface MatchPlayer {
   crossing?: number | undefined;
   /** Chute/curva em bolas paradas. */
   setPiece?: number | undefined;
+  /** Sigla da vaga ocupada na formação (ZAG, LD, VOL...). */
+  slotTag?: string | undefined;
   /** Pé dominante. */
   foot?: "D" | "E" | undefined;
 }
