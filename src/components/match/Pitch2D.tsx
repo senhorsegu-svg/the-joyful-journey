@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { MatchPlayer, MatchSim, MatchTeam } from "@/utils/matchEngine";
 import { getRole, type RoleBehavior } from "@/utils/playerRoles";
+import { pitchShape } from "@/utils/teamInstructions";
 
 interface Dot {
   id: string;
@@ -357,20 +358,33 @@ export function Pitch2D({
         chaser[side] = best;
       }
 
+      // ---- bola parada: o cobrador escolhido nas instruções vai até a bola ----
+      let takerId: string | null = null;
+      if (last && last.kind === "falta" && last.side !== "neutral") {
+        const roles = (last.side === "home" ? current.home : current.away).instructions?.roles;
+        if (roles) takerId = (ball.y < 0.5 ? roles.freeKickLeft : roles.freeKickRight) ?? roles.penalty ?? null;
+      }
+
       for (const d of dotsRef.current) {
         const dir = d.side === "home" ? 1 : -1;
+        const shape = pitchShape((d.side === "home" ? current.home : current.away).instructions);
         let tx = d.bx;
         let ty = d.by;
         const attacking = d.side === possession;
 
         const b = d.behavior;
 
+        // amplidão do campo: abre ou fecha as faixas laterais
+        ty = clamp(0.5 + (ty - 0.5) * shape.spread, 0.06, 0.94);
+        // altura da linha defensiva
+        if (d.group === "DEF") tx += dir * shape.lineShift;
+
         if (d.group === "GK") {
           const underPressure = !attacking && advance > 0.6;
           ty = underPressure ? lerp(0.5, ball.y, 0.55) : 0.5;
           if (phase === "climax" && underPressure) tx += dir * 0.015;
           // Guardião-Líbero: adianta até a meia-lua com a posse do time
-          if (b.sweeper) {
+          if (b.sweeper || shape.sweeperKeeper) {
             if (attacking) tx = ax(d.side, lerp(0.08, 0.22, clamp(advance, 0, 1)));
             else if (advance > 0.5) tx = ax(d.side, 0.1);
           }
@@ -429,6 +443,11 @@ export function Pitch2D({
             tx = lerp(tx, ball.x + dir * 0.02, 0.55);
             ty = lerp(ty, ball.y, 0.6);
           }
+        }
+
+        if (takerId && d.id === takerId) {
+          tx = ball.x;
+          ty = ball.y;
         }
 
         tx += Math.sin(time / 900 + d.seed) * 0.005;
