@@ -198,6 +198,18 @@ function ClubPage() {
 
             <Card>
               <CardHeader>
+                <CardTitle>Identidade do clube</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <p className="text-xs text-muted-foreground">
+                  Nome, sigla, escudo e cores — valem imediatamente em placares, banners e cards de atletas.
+                </p>
+                <ClubSettingsForm identity={getIdentity(club)} />
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
                 <CardTitle>Clube</CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
