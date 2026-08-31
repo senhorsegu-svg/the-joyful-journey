@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { GameNav } from "@/components/game/GameNav";
 import { TeamInstructions } from "@/components/tactics/TeamInstructions";
@@ -57,6 +57,7 @@ function MatchDashboard() {
   const [speed, setSpeed] = useState(500);
   const timer = useRef<number | null>(null);
   const [instructions, setInstructions] = useState<Instructions>(DEFAULT_INSTRUCTIONS);
+  const previewSquad = useMemo(() => createDemoTeams().home.starters, []);
 
   // instruções persistidas no localStorage (lidas após a hidratação)
   useEffect(() => {
@@ -180,7 +181,7 @@ function MatchDashboard() {
           <div className="max-w-2xl">
             <TeamInstructions
               instructions={instructions}
-              starters={createDemoTeams().home.starters}
+              starters={previewSquad}
               onChange={setInstructions}
               onSave={saveInstructions}
             />
