@@ -64,6 +64,29 @@ export interface PlayerRole {
   behavior: RoleBehavior;
 }
 
+/** Vaga exclusiva de cada função (filtro estrito no seletor). */
+const SLOT_OF: Record<PlayerRoleId, RoleSlot> = {
+  "gk-tradicional": "GK",
+  "gk-libero": "GK",
+  "def-lateral-defensivo": "LATERAL",
+  "def-lateral-atacante": "LATERAL",
+  "def-equilibrado": "ZAGUEIRO",
+  "def-destruidor": "ZAGUEIRO",
+  "def-criativo": "ZAGUEIRO",
+  "mid-equilibrado": "VOLANTE",
+  "mid-combativo": "VOLANTE",
+  "mid-box-to-box": "VOLANTE",
+  "mid-regista": "VOLANTE",
+  "mid-organizador-avancado": "MEIO_CAMPO",
+  "mid-meia-avancado": "MEIO_CAMPO",
+  "mid-extremo": "EXTREMO",
+  "mid-avancado-lateral": "EXTREMO",
+  "atk-finalizador": "ATACANTE",
+  "atk-pivo": "ATACANTE",
+  "atk-segundo-avancado": "ATACANTE",
+  "atk-general": "ATACANTE",
+};
+
 const role = (
   id: PlayerRoleId,
   group: MatchPositionGroup,
@@ -76,6 +99,7 @@ const role = (
 ): PlayerRole => ({
   id,
   group,
+  slot: SLOT_OF[id],
   label,
   abbr,
   description,
@@ -267,11 +291,86 @@ export const ROLES_BY_GROUP: Record<MatchPositionGroup, PlayerRole[]> = {
 };
 for (const r of Object.values(ROLES)) ROLES_BY_GROUP[r.group].push(r);
 
+/** Funções por vaga estrita: zagueiro nunca vê função de lateral. */
+export const ROLES_BY_SLOT: Record<RoleSlot, PlayerRole[]> = {
+  GK: [],
+  LATERAL: [],
+  ZAGUEIRO: [],
+  VOLANTE: [],
+  MEIO_CAMPO: [],
+  EXTREMO: [],
+  ATACANTE: [],
+};
+for (const r of Object.values(ROLES)) ROLES_BY_SLOT[r.slot].push(r);
+
+const SLOTS_OF_GROUP: Record<MatchPositionGroup, RoleSlot[]> = {
+  GK: ["GK"],
+  DEF: ["ZAGUEIRO", "LATERAL"],
+  MID: ["VOLANTE", "MEIO_CAMPO", "EXTREMO"],
+  ATK: ["ATACANTE"],
+};
+
+const TAG_SLOT: Record<string, RoleSlot> = {
+  GOL: "GK",
+  GK: "GK",
+  LD: "LATERAL",
+  LE: "LATERAL",
+  LB: "LATERAL",
+  RB: "LATERAL",
+  ALA: "LATERAL",
+  ZAG: "ZAGUEIRO",
+  CB: "ZAGUEIRO",
+  LIB: "ZAGUEIRO",
+  VOL: "VOLANTE",
+  CDM: "VOLANTE",
+  MC: "MEIO_CAMPO",
+  MEI: "MEIO_CAMPO",
+  MOC: "MEIO_CAMPO",
+  CAM: "MEIO_CAMPO",
+  MD: "EXTREMO",
+  ME: "EXTREMO",
+  PD: "EXTREMO",
+  PE: "EXTREMO",
+  LW: "EXTREMO",
+  RW: "EXTREMO",
+  ATA: "ATACANTE",
+  ST: "ATACANTE",
+  CF: "ATACANTE",
+};
+
+/** Deduz a vaga estrita a partir da sigla da formação (ZAG, LD, VOL...). */
+export function slotFromTag(group: MatchPositionGroup, tag?: string | undefined): RoleSlot | null {
+  const slot = tag ? TAG_SLOT[tag.toUpperCase()] : undefined;
+  if (slot && SLOTS_OF_GROUP[group].includes(slot)) return slot;
+  return null;
+}
+
+/** Opções de função válidas para o jogador (estritas quando a vaga é conhecida). */
+export function rolesForPlayer(
+  group: MatchPositionGroup,
+  tag?: string | undefined,
+): PlayerRole[] {
+  const slot = slotFromTag(group, tag);
+  if (slot) return ROLES_BY_SLOT[slot];
+  return SLOTS_OF_GROUP[group].flatMap((s) => ROLES_BY_SLOT[s]);
+}
+
 export const DEFAULT_ROLE: Record<MatchPositionGroup, PlayerRoleId> = {
   GK: "gk-tradicional",
   DEF: "def-equilibrado",
   MID: "mid-equilibrado",
   ATK: "atk-finalizador",
+};
+
+/** Função padrão de cada vaga estrita. */
+export const DEFAULT_ROLE_BY_SLOT: Record<RoleSlot, PlayerRoleId> = {
+  GK: "gk-tradicional",
+  LATERAL: "def-lateral-defensivo",
+  ZAGUEIRO: "def-equilibrado",
+  VOLANTE: "mid-equilibrado",
+  MEIO_CAMPO: "mid-organizador-avancado",
+  EXTREMO: "mid-extremo",
+  ATACANTE: "atk-finalizador",
 };
 
 export function getRole(group: MatchPositionGroup, id?: PlayerRoleId): PlayerRole {
