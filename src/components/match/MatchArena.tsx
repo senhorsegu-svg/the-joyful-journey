@@ -1,0 +1,203 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { LiveTacticsPanel } from "@/components/match/LiveTacticsPanel";
+import { MatchLogFeed } from "@/components/match/MatchLogFeed";
+import { Pitch2D } from "@/components/match/Pitch2D";
+import { Scoreboard } from "@/components/match/Scoreboard";
+import { TeamInstructions } from "@/components/tactics/TeamInstructions";
+import { MATCH_MODES, modeBadgeLabel, type MatchMode } from "@/config/matchModes";
+import type { ClubIdentity } from "@/lib/game/identity";
+import {
+  createMatchSim,
+  pushSubEvent,
+  simulateMinute,
+  substitute,
+  type MatchPosture,
+  type MatchSim,
+  type MatchTeam,
+} from "@/utils/matchEngine";
+import type { PlayerRoleId } from "@/utils/playerRoles";
+import { teamOverall } from "@/utils/demoTeams";
+import {
+  saveInstructions,
+  type TeamInstructions as Instructions,
+} from "@/utils/teamInstructions";
+
+export interface MatchArenaProps {
+  mode: MatchMode;
+  stake?: number;
+  home: MatchTeam;
+  away: MatchTeam;
+  instructions: Instructions;
+  onInstructions: (next: Instructions) => void;
+  homeIdentity?: ClubIdentity | null | undefined;
+  /** Chamado uma única vez quando o apito final soa. */
+  onFinish?: (sim: MatchSim) => void;
+  onRestart?: () => void;
+}
+
+/**
+ * Arena unificada: mesma jogabilidade, radar 2D e controles ao vivo em todos
+ * os modos (treino livre, partida oficial e X1). O modo só muda o selo/economia.
+ */
+export function MatchArena({
+  mode,
+  stake = 0,
+  home,
+  away,
+  instructions,
+  onInstructions,
+  homeIdentity,
+  onFinish,
+  onRestart,
+}: MatchArenaProps) {
+  const [sim, setSim] = useState<MatchSim>(() => createMatchSim({ ...home, instructions }, away));
+  const [running, setRunning] = useState(false);
+  const [speed, setSpeed] = useState(500);
+  const timer = useRef<number | null>(null);
+  const settled = useRef(false);
+  const info = MATCH_MODES[mode];
+
+  // ajustes táticos entram em vigor na simulação em andamento
+  useEffect(() => {
+    setSim((prev) => ({ ...prev, home: { ...prev.home, instructions } }));
+  }, [instructions]);
+
+  useEffect(() => {
+    if (!running || sim.finished) return;
+    const last = sim.events[sim.events.length - 1];
+    const dangerous =
+      !!last && last.minute === sim.minute && (last.kind === "gol" || last.kind === "defesa" || last.kind === "falta");
+    const delay = dangerous ? Math.max(speed, last.kind === "gol" ? 3600 : 2600) : speed;
+    timer.current = window.setTimeout(() => {
+      setSim((prev) => simulateMinute(aiAdjust(prev)));
+    }, delay);
+    return () => {
+      if (timer.current) window.clearTimeout(timer.current);
+    };
+  }, [running, sim, speed]);
+
+  useEffect(() => {
+    if (!sim.finished) return;
+    setRunning(false);
+    if (settled.current) return;
+    settled.current = true;
+    onFinish?.(sim);
+  }, [sim, onFinish]);
+
+  const skipToEnd = useCallback(() => {
+    setRunning(false);
+    setSim((prev) => {
+      let s = prev;
+      while (!s.finished) s = simulateMinute(aiAdjust(s));
+      return s;
+    });
+  }, []);
+
+  const skipToNextChance = useCallback(() => {
+    setRunning(false);
+    setSim((prev) => {
+      const baseShots = prev.shots.home + prev.shots.away;
+      let s = prev;
+      let guard = 0;
+      while (!s.finished && s.shots.home + s.shots.away === baseShots && guard < 90) {
+        s = simulateMinute(aiAdjust(s));
+        guard += 1;
+      }
+      return s;
+    });
+  }, []);
+
+  const setRole = (playerId: string, roleId: PlayerRoleId) =>
+    setSim((prev) => ({
+      ...prev,
+      home: {
+        ...prev.home,
+        starters: prev.home.starters.map((p) => (p.id === playerId ? { ...p, role: roleId } : p)),
+      },
+    }));
+
+  const setPosture = (posture: MatchPosture) =>
+    setSim((prev) => ({ ...prev, home: { ...prev.home, posture } }));
+
+  const doSub = (outId: string, inId: string) =>
+    setSim((prev) => {
+      const outName = prev.home.starters.find((p) => p.id === outId)?.name ?? "titular";
+      const inName = prev.home.bench.find((p) => p.id === inId)?.name ?? "reserva";
+      const next = substitute(prev.home, outId, inId);
+      if (next === prev.home) return prev;
+      return pushSubEvent({ ...prev, home: next }, "home", outName, inName);
+    });
+
+  const badge = useMemo(() => modeBadgeLabel(mode, stake), [mode, stake]);
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge variant={mode === "simulation" ? "secondary" : "default"} className="tracking-wide">
+          {badge}
+        </Badge>
+        <span className="text-xs text-muted-foreground">{info.description}</span>
+      </div>
+
+      <Scoreboard
+        sim={sim}
+        running={running}
+        speed={speed}
+        onToggle={() => setRunning((r) => !r)}
+        onSpeed={setSpeed}
+        onSkip={skipToEnd}
+        onSkipChance={skipToNextChance}
+        homeIdentity={homeIdentity}
+      />
+
+      <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
+        <div className="space-y-6">
+          <Pitch2D sim={sim} homeColor={homeIdentity?.primary ?? "#2563eb"} awayColor="#dc2626" />
+          <MatchLogFeed sim={sim} />
+        </div>
+        <div className="space-y-6">
+          <TeamInstructions
+            instructions={instructions}
+            starters={sim.home.starters}
+            onChange={onInstructions}
+            onSave={saveInstructions}
+          />
+          <LiveTacticsPanel
+            team={sim.home}
+            onPosture={setPosture}
+            onSub={doSub}
+            onRole={setRole}
+            disabled={sim.finished}
+          />
+          <Card>
+            <CardContent className="space-y-2 pt-6 text-xs text-muted-foreground">
+              <p>
+                Adversário: <span className="text-foreground">{sim.away.posture}</span> · overall{" "}
+                {teamOverall(sim.away)}
+              </p>
+              <p>Ele reage ao placar a partir dos 60 minutos — antecipe a mudança de postura.</p>
+              {onRestart && (
+                <Button variant="outline" size="sm" onClick={onRestart}>
+                  Sair da partida
+                </Button>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** IA simples do visitante: muda de postura conforme o placar após os 60'. */
+function aiAdjust(sim: MatchSim): MatchSim {
+  if (sim.minute < 60) return sim;
+  const diff = sim.score.away - sim.score.home;
+  const posture: MatchPosture = diff < 0 ? "ofensiva" : diff > 0 ? "retranca" : sim.away.posture;
+  if (posture === sim.away.posture) return sim;
+  return { ...sim, away: { ...sim.away, posture } };
+}
