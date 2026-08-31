@@ -19,6 +19,7 @@ import {
   type MatchPosture,
   type MatchSim,
 } from "@/utils/matchEngine";
+import type { PlayerRoleId } from "@/utils/playerRoles";
 
 export const Route = createFileRoute("/match")({
   head: () => ({
@@ -102,6 +103,19 @@ function MatchDashboard() {
     });
   };
 
+  const setRole = (playerId: string, roleId: PlayerRoleId) =>
+    setSim((prev) =>
+      prev
+        ? {
+            ...prev,
+            home: {
+              ...prev.home,
+              starters: prev.home.starters.map((p) => (p.id === playerId ? { ...p, role: roleId } : p)),
+            },
+          }
+        : prev,
+    );
+
   const setPosture = (posture: MatchPosture) =>
     setSim((prev) => (prev ? { ...prev, home: { ...prev.home, posture } } : prev));
 
@@ -164,7 +178,7 @@ function MatchDashboard() {
                 <MatchLogFeed sim={sim} />
               </div>
               <div className="space-y-6">
-                <LiveTacticsPanel team={sim.home} onPosture={setPosture} onSub={doSub} disabled={sim.finished} />
+                <LiveTacticsPanel team={sim.home} onPosture={setPosture} onSub={doSub} onRole={setRole} disabled={sim.finished} />
                 <Card>
                   <CardContent className="space-y-2 pt-6 text-xs text-muted-foreground">
                     <p>
