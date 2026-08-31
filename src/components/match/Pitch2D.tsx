@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from "react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { MatchPlayer, MatchSim, MatchTeam } from "@/utils/matchEngine";
+import { getRole, type RoleBehavior } from "@/utils/playerRoles";
 
 interface Dot {
   id: string;
@@ -14,6 +15,9 @@ interface Dot {
   x: number;
   y: number;
   seed: number;
+  /** abreviação da função tática, exibida sob o dot */
+  roleAbbr: string;
+  behavior: RoleBehavior;
 }
 
 type StepKind = "pass" | "carry" | "shot" | "clear" | "reset";
@@ -61,6 +65,7 @@ function buildDots(team: MatchTeam, side: "home" | "away"): Dot[] {
       const spread = line.length === 1 ? 0.5 : 0.14 + (i / (line.length - 1)) * 0.72;
       const lane = GROUP_LANE[group] + (i % 2 === 0 ? 0 : 0.04);
       const bx = side === "home" ? lane : 1 - lane;
+      const role = getRole(group, p.role);
       dots.push({
         id: p.id,
         number: number++,
@@ -71,6 +76,8 @@ function buildDots(team: MatchTeam, side: "home" | "away"): Dot[] {
         x: bx,
         y: spread,
         seed: Math.random() * Math.PI * 2,
+        roleAbbr: role.abbr,
+        behavior: role.behavior,
       });
     });
   }
@@ -356,10 +363,17 @@ export function Pitch2D({
         let ty = d.by;
         const attacking = d.side === possession;
 
+        const b = d.behavior;
+
         if (d.group === "GK") {
           const underPressure = !attacking && advance > 0.6;
           ty = underPressure ? lerp(0.5, ball.y, 0.55) : 0.5;
           if (phase === "climax" && underPressure) tx += dir * 0.015;
+          // Guardião-Líbero: adianta até a meia-lua com a posse do time
+          if (b.sweeper) {
+            if (attacking) tx = ax(d.side, lerp(0.08, 0.22, clamp(advance, 0, 1)));
+            else if (advance > 0.5) tx = ax(d.side, 0.1);
+          }
         } else if (attacking) {
           const groupWeight = d.group === "ATK" ? 1.25 : d.group === "MID" ? 1 : 0.65;
           const push = (advance - 0.5) * 0.34 * groupWeight;
@@ -369,6 +383,27 @@ export function Pitch2D({
           if (phase === "climax" && d.group === "ATK") {
             tx = ax(d.side, clamp(advance + 0.06, 0, 0.95));
             ty = lerp(ty, ball.y, 0.5);
+          }
+          // Lateral Atacante: sobe até a linha de fundo na fase ofensiva
+          if (b.overlap && advance > 0.55) {
+            tx = ax(d.side, clamp(advance + 0.1, 0, 0.94));
+            ty = d.by < 0.5 ? 0.08 : 0.92;
+          }
+          // Extremo: corre rente à linha lateral antes de cruzar
+          if (b.hugTouchline) ty = lerp(ty, d.by < 0.5 ? 0.1 : 0.9, 0.7);
+          // Médio Combativo: fica plantado à frente da própria zaga
+          if (b.anchor) {
+            tx = ax(d.side, clamp(0.3 + advance * 0.1, 0.2, 0.45));
+            ty = lerp(d.by, 0.5, 0.5);
+          }
+          // Finalizador: sempre dentro da área adversária
+          if (b.poacher) {
+            tx = ax(d.side, clamp(0.72 + advance * 0.2, 0.7, 0.95));
+            ty = lerp(ty, ball.y, 0.35);
+          }
+          if (b.roam) {
+            tx = lerp(tx, ball.x, 0.25);
+            ty = lerp(ty, ball.y, 0.3);
           }
           if (celebrating) {
             tx = ax(d.side, 0.92);
@@ -384,6 +419,12 @@ export function Pitch2D({
           tx -= dir * drop;
           const compact = clamp((advance - 0.5) * 1.4, 0, 0.55);
           ty = lerp(ty, ball.y, compact);
+          if (b.anchor) {
+            tx = ax(d.side, clamp(0.28 - (advance - 0.5) * 0.1, 0.18, 0.36));
+            ty = lerp(d.by, ball.y, 0.4);
+          }
+          // Finalizador não volta para marcar
+          if (b.poacher) tx = ax(d.side, clamp(0.6, 0, 1));
           if (d === chaser[d.side]) {
             tx = lerp(tx, ball.x + dir * 0.02, 0.55);
             ty = lerp(ty, ball.y, 0.6);
@@ -416,6 +457,12 @@ export function Pitch2D({
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText(String(d.number), px, py + 0.5);
+
+        ctx.font = `600 ${Math.round(r * 0.72)}px ui-sans-serif, system-ui`;
+        ctx.fillStyle = "rgba(255,255,255,0.85)";
+        ctx.textBaseline = "top";
+        ctx.fillText(d.roleAbbr, px, py + r * 1.15);
+        ctx.textBaseline = "middle";
       }
 
       // bola
