@@ -69,7 +69,7 @@ export function LiveTacticsPanel({ team, onPosture, onSub, onRole, disabled }: P
                     </div>
                     {onRole ? (
                       <div className="mt-2">
-                        <RoleSelector player={p} onChange={(r) => onRole(p.id, r)} disabled={disabled} />
+                        <RoleSelector player={p} onChange={(r) => onRole(p.id, r)} disabled={!!disabled} />
                       </div>
                     ) : null}
                   </div>

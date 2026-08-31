@@ -27,7 +27,7 @@ export interface MatchPlayer {
   defending: number;
   stamina: number; // 0-100
   /** Função tática individual (estilo FM). */
-  role?: PlayerRoleId;
+  role?: PlayerRoleId | undefined;
 }
 
 export interface MatchTeam {

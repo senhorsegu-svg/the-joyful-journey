@@ -30,14 +30,14 @@ export function RoleSelector({
 }: {
   player: MatchPlayer;
   onChange: (roleId: PlayerRoleId) => void;
-  disabled?: boolean;
+  disabled?: boolean | undefined;
 }) {
   const current = getRole(player.group, player.role);
   const options = ROLES_BY_GROUP[player.group];
 
   return (
     <div className="space-y-1">
-      <Select value={current.id} onValueChange={(v) => onChange(v as PlayerRoleId)} disabled={disabled}>
+      <Select value={current.id} onValueChange={(v) => onChange(v as PlayerRoleId)} disabled={!!disabled}>
         <SelectTrigger className="h-7 text-[11px]">
           <SelectValue />
         </SelectTrigger>
