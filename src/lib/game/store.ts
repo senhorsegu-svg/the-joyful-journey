@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 
+import type { Transaction } from "@/config/economy";
+
 import { generateClub, generateOpponent, generatePlayer, rollTier } from "./generator";
 import type { ClubIdentity } from "./identity";
 import type { Club, Player } from "./types";
@@ -235,4 +237,37 @@ export function updateClubIdentity(identity: ClubIdentity) {
     club: { ...s.club, name: identity.name, identity },
     log: [`Identidade atualizada: ${identity.name} (${identity.shortTag}).`, ...s.log].slice(0, 30),
   }));
+}
+
+/* ================== Carteira: gastos e histórico ================== */
+
+/** Histórico de transações (últimas 50). */
+export function getTransactions(save: GameSave): Transaction[] {
+  return (save as GameSave & { transactions?: Transaction[] }).transactions ?? [];
+}
+
+/**
+ * Debita moedas do clube e registra a transação.
+ * Retorna erro (sem alterar o estado) quando o saldo é insuficiente.
+ */
+export function spendCoins(
+  amount: number,
+  category: string,
+  description: string,
+): { ok: true; balance: number } | { error: string } {
+  const save = load();
+  if (save.club.coins < amount) {
+    return { error: "Saldo insuficiente de moedas." };
+  }
+  const balance = save.club.coins - amount;
+  setSave((s) => ({
+    ...s,
+    club: { ...s.club, coins: balance },
+    transactions: [
+      { type: "EXPENSE", category, amount, timestamp: Date.now() },
+      ...getTransactions(s),
+    ].slice(0, 50),
+    log: [`${description} (-${amount} moedas).`, ...s.log].slice(0, 30),
+  } as GameSave));
+  return { ok: true, balance };
 }
