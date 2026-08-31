@@ -18,6 +18,8 @@ interface Props {
   onSwapStarters: (a: number, b: number) => void;
   /** Substituição: vaga de titular ↔ jogador do banco. */
   onSubstitute: (slotIndex: number, benchId: string) => void;
+  /** Abre o perfil detalhado do jogador. */
+  onProfile?: ((playerId: string) => void) | undefined;
 }
 
 export function FormationPitch({
@@ -27,6 +29,7 @@ export function FormationPitch({
   bench,
   onSwapStarters,
   onSubstitute,
+  onProfile,
 }: Props) {
   const byId = new Map(squad.map((p) => [p.id, p]));
   const [selected, setSelected] = useState<number | null>(null);
@@ -79,6 +82,7 @@ export function FormationPitch({
                 setSelected(null);
                 setSubFor(i);
               }}
+              onProfile={onProfile ? () => onProfile(player.id) : undefined}
               onDropToken={(from) => {
                 if (from !== i) onSwapStarters(from, i);
                 setSelected(null);
@@ -118,6 +122,7 @@ function PlayerToken({
   dimmed,
   onClick,
   onSubstitute,
+  onProfile,
   onDropToken,
   index,
 }: {
@@ -128,6 +133,7 @@ function PlayerToken({
   dimmed: boolean;
   onClick: () => void;
   onSubstitute: () => void;
+  onProfile?: (() => void) | undefined;
   onDropToken: (from: number) => void;
   index: number;
 }) {
@@ -174,14 +180,26 @@ function PlayerToken({
             {slot.tag} · {role.abbr}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={onSubstitute}
-          className="rounded bg-emerald-500/20 px-1.5 text-[10px] font-bold text-emerald-200 hover:bg-emerald-500/40"
-          title="Substituir por reserva"
-        >
-          ↔
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={onSubstitute}
+            className="rounded bg-emerald-500/20 px-1.5 text-[10px] font-bold text-emerald-200 hover:bg-emerald-500/40"
+            title="Substituir por reserva"
+          >
+            ↔
+          </button>
+          {onProfile ? (
+            <button
+              type="button"
+              onClick={onProfile}
+              className="rounded bg-slate-800/80 px-1.5 text-[10px] font-bold text-emerald-200 hover:bg-slate-700"
+              title="Ver perfil do jogador"
+            >
+              i
+            </button>
+          ) : null}
+        </div>
       </div>
     </div>
   );
@@ -257,19 +275,31 @@ export function BenchPanel({
   bench,
   squad,
   onPromote,
+  onProfile,
 }: {
   bench: MatchPlayer[];
   squad: MatchPlayer[];
   onPromote?: (id: string) => void;
+  onProfile?: ((id: string) => void) | undefined;
 }) {
   return (
     <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
       {bench.map((p, i) => (
         <div key={p.id} className="rounded-lg border border-border bg-card p-2">
           <div className="flex items-center justify-between gap-2">
-            <p className="truncate text-sm font-medium text-foreground">
-              #{shirtNumber(squad, p.id)} {shortName(p.name)}
-            </p>
+            {onProfile ? (
+              <button
+                type="button"
+                onClick={() => onProfile(p.id)}
+                className="truncate text-left text-sm font-medium text-foreground underline-offset-2 hover:underline"
+              >
+                #{shirtNumber(squad, p.id)} {shortName(p.name)}
+              </button>
+            ) : (
+              <p className="truncate text-sm font-medium text-foreground">
+                #{shirtNumber(squad, p.id)} {shortName(p.name)}
+              </p>
+            )}
             <Badge variant={i < 7 ? "default" : "outline"} className="text-[10px]">
               {i < 7 ? `Banco ${i + 1}` : "Reserva"}
             </Badge>
