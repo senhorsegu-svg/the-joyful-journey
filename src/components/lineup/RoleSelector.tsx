@@ -2,7 +2,7 @@ import { Badge } from "@/components/ui/badge";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { MatchPlayer } from "@/utils/matchEngine";
-import { getRole, ROLES_BY_GROUP, type PlayerRoleId } from "@/utils/playerRoles";
+import { getRole, rolesForPlayer, slotFromTag, type PlayerRoleId } from "@/utils/playerRoles";
 
 /** Badge compacto com a abreviação da função tática + tooltip explicativo. */
 export function RoleBadge({ player }: { player: MatchPlayer }) {
@@ -27,13 +27,21 @@ export function RoleSelector({
   player,
   onChange,
   disabled,
+  slotTag,
 }: {
   player: MatchPlayer;
   onChange: (roleId: PlayerRoleId) => void;
   disabled?: boolean | undefined;
+  /** Sigla da vaga (ZAG, LD, VOL...) para filtrar as funções de forma estrita. */
+  slotTag?: string | undefined;
 }) {
-  const current = getRole(player.group, player.role);
-  const options = ROLES_BY_GROUP[player.group];
+  const tag = slotTag ?? player.slotTag;
+  const options = rolesForPlayer(player.group, tag);
+  const base = getRole(player.group, player.role);
+  const slot = slotFromTag(player.group, tag);
+  // função salva incompatível com a vaga: cai na função padrão da vaga
+  const current = options.some((r) => r.id === base.id) ? base : options[0]!;
+  void slot;
 
   return (
     <div className="space-y-1">

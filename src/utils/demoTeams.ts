@@ -67,12 +67,17 @@ const BENCH_ROLES: PlayerRoleId[] = [
   "atk-segundo-avancado",
 ];
 
+/** Siglas de vaga do 4-4-2 e do banco (filtro estrito das funções). */
+const SHAPE_TAGS = ["GOL", "LD", "ZAG", "ZAG", "LE", "VOL", "MC", "MEI", "ME", "ATA", "ATA"];
+const BENCH_TAGS = ["GOL", "ZAG", "LD", "VOL", "MC", "ATA", "ATA"];
+
 function makePlayer(
   prefix: string,
   index: number,
   group: MatchPositionGroup,
   overall: number,
   role?: PlayerRoleId,
+  slotTag?: string,
 ): MatchPlayer {
   const spread = () => Math.round(overall - 6 + Math.random() * 12);
   const base = spread();
@@ -80,6 +85,7 @@ function makePlayer(
     id: `${prefix}-${index}`,
     name: `${FIRST[(index * 3) % FIRST.length]} ${LAST[(index * 5 + prefix.length) % LAST.length]}`,
     group,
+    slotTag,
     finishing: group === "ATK" ? Math.min(99, base + 6) : group === "GK" ? Math.max(20, base - 25) : base,
     passing: group === "MID" ? Math.min(99, base + 5) : base,
     defending: group === "GK" || group === "DEF" ? Math.min(99, base + 6) : Math.max(20, base - 8),
@@ -106,8 +112,8 @@ function buildTeam(
     posture,
     subsUsed: 0,
     instructions: { ...DEFAULT_INSTRUCTIONS },
-    starters: SHAPE.map((group, i) => makePlayer(id, i, group, overall, STARTER_ROLES[i])),
-    bench: BENCH_SHAPE.map((group, i) => makePlayer(`${id}b`, i + 20, group, overall - 4, BENCH_ROLES[i])),
+    starters: SHAPE.map((group, i) => makePlayer(id, i, group, overall, STARTER_ROLES[i], SHAPE_TAGS[i])),
+    bench: BENCH_SHAPE.map((group, i) => makePlayer(`${id}b`, i + 20, group, overall - 4, BENCH_ROLES[i], BENCH_TAGS[i])),
   };
 }
 

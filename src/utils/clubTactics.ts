@@ -137,10 +137,11 @@ export interface BuildTeamOptions {
  */
 export function buildClubTeam(state: ClubTacticState, opts: BuildTeamOptions = {}): MatchTeam {
   const byId = new Map(state.squad.map((p) => [p.id, p]));
+  const slots = getFormation(state.setup.formation).slots;
   const starters = state.setup.starters
     .map((id) => byId.get(id))
     .filter((p): p is MatchPlayer => !!p)
-    .map((p) => ({ ...p, stamina: 100 }));
+    .map((p, i) => ({ ...p, stamina: 100, slotTag: slots[i]?.tag }));
   const bench = state.setup.bench
     .map((id) => byId.get(id))
     .filter((p): p is MatchPlayer => !!p)
