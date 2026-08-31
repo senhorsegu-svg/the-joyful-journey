@@ -81,7 +81,7 @@ function ClubPage() {
               <p className="text-xl font-semibold text-foreground">{club.coins.toLocaleString("pt-BR")}</p>
             </div>
             <Button asChild>
-              <Link to="/partida">Jogar partida</Link>
+              <Link to="/match" search={{ mode: "official" }}>Jogar partida</Link>
             </Button>
           </div>
         </header>
