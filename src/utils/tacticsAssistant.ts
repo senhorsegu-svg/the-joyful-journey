@@ -91,6 +91,7 @@ function bestRole(p: MatchPlayer, m: Metrics, mode: AutoMode): PlayerRoleId {
   }
 
   if (p.group === "MID") {
+    if (mode === "retranca") return m.tackling >= 74 ? "mid-combativo" : "mid-equilibrado";
     if (m.pace >= 78 && m.crossing >= 72) return "mid-extremo";
     if (p.passing >= 78 && m.vision >= 76) return mode === "ataque-total" ? "mid-organizador-avancado" : "mid-regista";
     if (m.tackling >= 74 && m.staminaAttr >= 76) return m.staminaAttr >= 82 ? "mid-box-to-box" : "mid-combativo";
