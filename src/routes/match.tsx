@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getIdentity } from "@/lib/game/identity";
 import { useGame } from "@/lib/game/store";
+import { buildClubTeam, loadClubTactics, type ClubTacticState } from "@/utils/clubTactics";
 import { createDemoTeams, teamOverall } from "@/utils/demoTeams";
 import {
   createMatchSim,
@@ -57,18 +58,32 @@ function MatchDashboard() {
   const [speed, setSpeed] = useState(500);
   const timer = useRef<number | null>(null);
   const [instructions, setInstructions] = useState<Instructions>(DEFAULT_INSTRUCTIONS);
-  const previewSquad = useMemo(() => createDemoTeams().home.starters, []);
+  const [club, setClub] = useState<ClubTacticState | null>(null);
+  const previewSquad = useMemo(
+    () => club?.setup.starters.map((id) => club.squad.find((p) => p.id === id)).filter((p): p is NonNullable<typeof p> => !!p) ?? [],
+    [club],
+  );
 
-  // instruções persistidas no localStorage (lidas após a hidratação)
+  // tática do clube + instruções persistidas (lidas após a hidratação)
   useEffect(() => {
-    setInstructions(loadInstructions());
+    const state = loadClubTactics();
+    setClub(state);
+    setInstructions(state.instructions ?? loadInstructions());
   }, []);
 
   const startDemo = useCallback(() => {
-    const { home, away } = createDemoTeams();
+    const { away } = createDemoTeams();
+    const home = club
+      ? buildClubTeam(club, {
+          id: "club",
+          name: identity?.name ?? "Meu Clube",
+          badge: identity?.name?.slice(0, 2).toUpperCase() ?? "MC",
+          posture: "ofensiva",
+        })
+      : createDemoTeams().home;
     setSim(createMatchSim({ ...home, instructions }, away));
     setRunning(false);
-  }, [instructions]);
+  }, [club, identity, instructions]);
 
   // qualquer ajuste tático entra em vigor na simulação em andamento
   useEffect(() => {

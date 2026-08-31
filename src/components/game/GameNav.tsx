@@ -9,6 +9,7 @@ import { useGame } from "@/lib/game/store";
 const LINKS = [
   { to: "/", label: "Clube" },
   { to: "/clube", label: "Identidade" },
+  { to: "/taticas", label: "Táticas" },
   { to: "/elenco", label: "Vitrine" },
   { to: "/formacao", label: "Centro de formação" },
   { to: "/partida", label: "Partida" },
