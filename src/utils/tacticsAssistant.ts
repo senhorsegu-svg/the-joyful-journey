@@ -85,7 +85,7 @@ function bestRole(p: MatchPlayer, m: Metrics, mode: AutoMode): PlayerRoleId {
   if (p.group === "DEF") {
     if (mode === "retranca") return "def-destruidor";
     if (m.pace >= 76 && m.crossing >= 72) return "def-lateral-atacante";
-    if (m.vision >= 74 && m.passing()) return "def-criativo";
+    if (m.vision >= 74 && p.passing >= 74) return "def-criativo";
     if (m.tackling >= 80) return "def-destruidor";
     return m.pace >= 74 ? "def-lateral-defensivo" : "def-equilibrado";
   }
@@ -103,9 +103,6 @@ function bestRole(p: MatchPlayer, m: Metrics, mode: AutoMode): PlayerRoleId {
   if (m.pace >= 80) return "atk-segundo-avancado";
   return DEFAULT_ROLE[p.group];
 }
-
-// hack tipado: usa passing do próprio jogador no critério do defesa criativo
-declare module "./tacticsAssistant" {}
 
 // ---------------- pontuação por vaga ----------------
 

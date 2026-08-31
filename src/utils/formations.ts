@@ -5,7 +5,7 @@
 
 import type { MatchPositionGroup } from "./matchEngine";
 
-export type FormationId = "4-4-2" | "4-3-3" | "4-2-3-1" | "3-5-2" | "5-3-2" | "4-1-4-1";
+export type FormationId = "4-4-2" | "4-3-3" | "4-2-3-1" | "3-5-2" | "5-3-2" | "5-4-1" | "4-1-4-1";
 
 export interface FormationSlot {
   key: string;
@@ -120,6 +120,24 @@ export const FORMATIONS: Formation[] = [
       s("m3", "MID", "MC", 70, 48),
       s("a1", "ATK", "ATA", 38, 18),
       s("a2", "ATK", "ATA", 62, 18),
+    ],
+  },
+  {
+    id: "5-4-1",
+    label: "5-4-1",
+    desc: "Bloco defensivo máximo: cinco atrás, quatro no meio e um atacante de referência.",
+    slots: [
+      s("gk", "GK", "GOL", 50, 92),
+      s("d1", "DEF", "LD", 10, 68),
+      s("d2", "DEF", "ZAG", 30, 80),
+      s("d3", "DEF", "ZAG", 50, 83),
+      s("d4", "DEF", "ZAG", 70, 80),
+      s("d5", "DEF", "LE", 90, 68),
+      s("m1", "MID", "ME", 16, 46),
+      s("m2", "MID", "VOL", 40, 54),
+      s("m3", "MID", "MC", 60, 54),
+      s("m4", "MID", "MD", 84, 46),
+      s("a1", "ATK", "ATA", 50, 16),
     ],
   },
   {
