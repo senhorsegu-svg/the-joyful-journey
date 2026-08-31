@@ -50,7 +50,7 @@ export const Route = createFileRoute("/taticas")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  component: TacticsHub;
+  component: TacticsHub,
 });
 
 function TacticsHub() {

@@ -40,7 +40,7 @@ const LAST = [
 ];
 
 const SHAPE: MatchPositionGroup[] = ["GK", "DEF", "DEF", "DEF", "DEF", "MID", "MID", "MID", "MID", "ATK", "ATK"];
-const BENCH_SHAPE: MatchPositionGroup[] = ["DEF", "MID", "MID", "ATK", "GK"];
+const BENCH_SHAPE: MatchPositionGroup[] = ["GK", "DEF", "DEF", "MID", "MID", "ATK", "ATK"];
 
 /** Funções padrão por vaga da formação (laterais nas pontas da linha de 4). */
 const STARTER_ROLES: PlayerRoleId[] = [
@@ -58,11 +58,13 @@ const STARTER_ROLES: PlayerRoleId[] = [
 ];
 
 const BENCH_ROLES: PlayerRoleId[] = [
+  "gk-tradicional",
   "def-equilibrado",
+  "def-lateral-atacante",
   "mid-box-to-box",
   "mid-equilibrado",
   "atk-pivo",
-  "gk-tradicional",
+  "atk-segundo-avancado",
 ];
 
 function makePlayer(
