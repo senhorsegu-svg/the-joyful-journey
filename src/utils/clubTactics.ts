@@ -1,0 +1,163 @@
+/**
+ * Configuração tática persistida do clube (formação, titulares, banco, funções
+ * e instruções). É a fonte de verdade carregada por qualquer modo de partida.
+ */
+
+import { createDemoTeams } from "./demoTeams";
+import { DEFAULT_FORMATION, getFormation, type FormationId } from "./formations";
+import type { MatchPlayer, MatchPosture, MatchTeam } from "./matchEngine";
+import type { PlayerRoleId } from "./playerRoles";
+import { DEFAULT_INSTRUCTIONS, loadInstructions, type TeamInstructions } from "./teamInstructions";
+
+const SQUAD_KEY = "fnft:club-squad:v1";
+const SETUP_KEY = "fnft:club-tactic:v1";
+
+export interface ClubTacticSetup {
+  formation: FormationId;
+  /** 11 ids na ordem das vagas da formação. */
+  starters: string[];
+  /** Reservas na ordem do banco. */
+  bench: string[];
+}
+
+export interface ClubTacticState {
+  squad: MatchPlayer[];
+  setup: ClubTacticSetup;
+  instructions: TeamInstructions;
+}
+
+function isBrowser() {
+  return typeof window !== "undefined";
+}
+
+/** Elenco fixo do clube: gerado uma vez e persistido para não mudar a cada render. */
+export function loadSquad(): MatchPlayer[] {
+  if (isBrowser()) {
+    try {
+      const raw = window.localStorage.getItem(SQUAD_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as MatchPlayer[];
+        if (Array.isArray(parsed) && parsed.length >= 11) return parsed;
+      }
+    } catch {
+      /* ignora storage corrompido */
+    }
+  }
+  const { home } = createDemoTeams();
+  const squad = [...home.starters, ...home.bench].map((p) => ({ ...p, stamina: 100 }));
+  saveSquad(squad);
+  return squad;
+}
+
+export function saveSquad(squad: MatchPlayer[]) {
+  if (!isBrowser()) return;
+  try {
+    window.localStorage.setItem(SQUAD_KEY, JSON.stringify(squad));
+  } catch {
+    /* storage cheio */
+  }
+}
+
+export function defaultSetup(squad: MatchPlayer[]): ClubTacticSetup {
+  const formation = getFormation(DEFAULT_FORMATION);
+  const pool = [...squad];
+  const starters: string[] = [];
+  for (const slot of formation.slots) {
+    const idx = pool.findIndex((p) => p.group === slot.group);
+    const pick = idx >= 0 ? pool.splice(idx, 1)[0] : pool.shift();
+    starters.push(pick ? pick.id : "");
+  }
+  return { formation: formation.id, starters, bench: pool.map((p) => p.id) };
+}
+
+export function loadSetup(squad: MatchPlayer[]): ClubTacticSetup {
+  if (isBrowser()) {
+    try {
+      const raw = window.localStorage.getItem(SETUP_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as ClubTacticSetup;
+        const ids = new Set(squad.map((p) => p.id));
+        const starters = (parsed.starters ?? []).filter((id) => ids.has(id));
+        if (starters.length === 11) {
+          const used = new Set(starters);
+          const bench = [
+            ...(parsed.bench ?? []).filter((id) => ids.has(id) && !used.has(id)),
+            ...squad.filter((p) => !used.has(p.id) && !(parsed.bench ?? []).includes(p.id)).map((p) => p.id),
+          ];
+          return { formation: getFormation(parsed.formation).id, starters, bench };
+        }
+      }
+    } catch {
+      /* ignora */
+    }
+  }
+  return defaultSetup(squad);
+}
+
+export function saveSetup(setup: ClubTacticSetup) {
+  if (!isBrowser()) return;
+  try {
+    window.localStorage.setItem(SETUP_KEY, JSON.stringify(setup));
+  } catch {
+    /* storage cheio */
+  }
+}
+
+export function loadClubTactics(): ClubTacticState {
+  const squad = loadSquad();
+  return { squad, setup: loadSetup(squad), instructions: loadInstructions() };
+}
+
+/** Número da camisa estável (ordem do elenco). */
+export function shirtNumber(squad: MatchPlayer[], id: string) {
+  const i = squad.findIndex((p) => p.id === id);
+  return i < 0 ? 0 : i + 1;
+}
+
+export function playerOverall(p: MatchPlayer) {
+  return Math.round((p.finishing + p.passing + p.defending) / 3);
+}
+
+export function shortName(name: string) {
+  const parts = name.trim().split(/\s+/);
+  if (parts.length === 1) return parts[0]!;
+  return `${parts[0]![0]}. ${parts[parts.length - 1]}`;
+}
+
+export interface BuildTeamOptions {
+  id?: string;
+  name?: string;
+  badge?: string;
+  posture?: MatchPosture;
+}
+
+/**
+ * Monta o `MatchTeam` do clube a partir da tática salva.
+ * Usado por todos os modos de partida como estado inicial.
+ */
+export function buildClubTeam(state: ClubTacticState, opts: BuildTeamOptions = {}): MatchTeam {
+  const byId = new Map(state.squad.map((p) => [p.id, p]));
+  const starters = state.setup.starters
+    .map((id) => byId.get(id))
+    .filter((p): p is MatchPlayer => !!p)
+    .map((p) => ({ ...p, stamina: 100 }));
+  const bench = state.setup.bench
+    .map((id) => byId.get(id))
+    .filter((p): p is MatchPlayer => !!p)
+    .map((p) => ({ ...p, stamina: 100 }));
+
+  return {
+    id: opts.id ?? "club",
+    name: opts.name ?? "Meu Clube",
+    badge: opts.badge ?? "MC",
+    posture: opts.posture ?? "equilibrada",
+    subsUsed: 0,
+    instructions: state.instructions ?? DEFAULT_INSTRUCTIONS,
+    starters,
+    bench,
+  };
+}
+
+export function setPlayerRole(squad: MatchPlayer[], id: string, role: PlayerRoleId) {
+  return squad.map((p) => (p.id === id ? { ...p, role } : p));
+}
