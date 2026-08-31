@@ -195,10 +195,12 @@ export function settleX1(args: {
   result: "win" | "loss" | "draw";
   opponent: string;
   score: string;
+  /** Taxa queimada sobre o pote (default: taxa padrão do X1). */
+  feeRate?: number;
 }): X1Settlement {
-  const { stake, result, opponent, score } = args;
+  const { stake, result, opponent, score, feeRate = X1_FEE_RATE } = args;
   const pot = stake * 2;
-  const fee = result === "win" ? Math.round(pot * X1_FEE_RATE) : 0;
+  const fee = result === "win" ? Math.round(pot * feeRate) : 0;
   const payout = result === "win" ? pot - fee : result === "draw" ? stake : 0;
 
   setSave((s) => {
