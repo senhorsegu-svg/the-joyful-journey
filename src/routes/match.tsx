@@ -1,27 +1,29 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { GameNav } from "@/components/game/GameNav";
+import { MatchArena } from "@/components/match/MatchArena";
+import { MatchEntryModal } from "@/components/match/MatchEntryModal";
 import { TeamInstructions } from "@/components/tactics/TeamInstructions";
-import { LiveTacticsPanel } from "@/components/match/LiveTacticsPanel";
-import { MatchLogFeed } from "@/components/match/MatchLogFeed";
-import { Pitch2D } from "@/components/match/Pitch2D";
-import { Scoreboard } from "@/components/match/Scoreboard";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { getIdentity } from "@/lib/game/identity";
-import { useGame } from "@/lib/game/store";
-import { buildClubTeam, loadClubTactics, type ClubTacticState } from "@/utils/clubTactics";
-import { createDemoTeams, teamOverall } from "@/utils/demoTeams";
 import {
-  createMatchSim,
-  pushSubEvent,
-  simulateMinute,
-  substitute,
-  type MatchPosture,
-  type MatchSim,
-} from "@/utils/matchEngine";
-import type { PlayerRoleId } from "@/utils/playerRoles";
+  BURN_RATE,
+  MATCH_MODES,
+  OFFICIAL_ENTRY_FEE,
+  OFFICIAL_REWARD,
+  OFFICIAL_XP,
+  X1_MATCH_STAKES,
+  isMatchMode,
+  type MatchMode,
+} from "@/config/matchModes";
+import { getIdentity } from "@/lib/game/identity";
+import { settleOfficialMatch, settleX1, spendCoins, useGame } from "@/lib/game/store";
+import { buildClubTeam, loadClubTactics, type ClubTacticState } from "@/utils/clubTactics";
+import { createDemoTeams } from "@/utils/demoTeams";
+import type { MatchSim, MatchTeam } from "@/utils/matchEngine";
+import { consumeContractGames } from "@/utils/playerProfile";
 import {
   DEFAULT_INSTRUCTIONS,
   loadInstructions,
@@ -29,19 +31,26 @@ import {
   type TeamInstructions as Instructions,
 } from "@/utils/teamInstructions";
 
+interface Search {
+  mode: MatchMode;
+}
+
 export const Route = createFileRoute("/match")({
+  validateSearch: (search: Record<string, unknown>): Search => ({
+    mode: isMatchMode(search["mode"]) ? search["mode"] : "simulation",
+  }),
   head: () => ({
     meta: [
-      { title: "Simulação ao vivo — painel tático" },
+      { title: "Arena de partidas — treino, oficial e X1" },
       {
         name: "description",
         content:
-          "Simulação minuto a minuto com radar 2D, narração colorida, fôlego em tempo real e trocas de postura durante a partida.",
+          "Uma única arena para treino livre, partida oficial com moedas e X1 apostado: radar 2D, controles táticos ao vivo e narração minuto a minuto.",
       },
-      { property: "og:title", content: "Simulação ao vivo — painel tático" },
+      { property: "og:title", content: "Arena de partidas — treino, oficial e X1" },
       {
         property: "og:description",
-        content: "Motor de partida 1-90', duelos ponderados, stamina e substituições rápidas.",
+        content: "Mesma jogabilidade nos três modos; só mudam a taxa de entrada e a premiação.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -51,28 +60,36 @@ export const Route = createFileRoute("/match")({
 });
 
 function MatchDashboard() {
+  const { mode } = Route.useSearch();
+  const navigate = useNavigate();
   const [save] = useGame();
   const identity = save ? getIdentity(save.club) : null;
-  const [sim, setSim] = useState<MatchSim | null>(null);
-  const [running, setRunning] = useState(false);
-  const [speed, setSpeed] = useState(500);
-  const timer = useRef<number | null>(null);
+  const balance = save?.club.coins ?? 0;
+
   const [instructions, setInstructions] = useState<Instructions>(DEFAULT_INSTRUCTIONS);
   const [club, setClub] = useState<ClubTacticState | null>(null);
-  const previewSquad = useMemo(
-    () => club?.setup.starters.map((id) => club.squad.find((p) => p.id === id)).filter((p): p is NonNullable<typeof p> => !!p) ?? [],
-    [club],
-  );
+  const [stake, setStake] = useState<number>(X1_MATCH_STAKES[0]);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [live, setLive] = useState<{ home: MatchTeam; away: MatchTeam; stake: number } | null>(null);
 
-  // tática do clube + instruções persistidas (lidas após a hidratação)
   useEffect(() => {
     const state = loadClubTactics();
     setClub(state);
     setInstructions(state.instructions ?? loadInstructions());
   }, []);
 
-  const startDemo = useCallback(() => {
-    const { away } = createDemoTeams();
+  const previewSquad = useMemo(
+    () =>
+      club?.setup.starters
+        .map((id) => club.squad.find((p) => p.id === id))
+        .filter((p): p is NonNullable<typeof p> => !!p) ?? [],
+    [club],
+  );
+
+  const cost = mode === "official" ? OFFICIAL_ENTRY_FEE : mode === "x1" ? stake : 0;
+
+  const buildTeams = useCallback(() => {
+    const { away, home: fallback } = createDemoTeams();
     const home = club
       ? buildClubTeam(club, {
           id: "club",
@@ -80,191 +97,169 @@ function MatchDashboard() {
           badge: identity?.name?.slice(0, 2).toUpperCase() ?? "MC",
           posture: "ofensiva",
         })
-      : createDemoTeams().home;
-    setSim(createMatchSim({ ...home, instructions }, away));
-    setRunning(false);
-  }, [club, identity, instructions]);
+      : fallback;
+    return { home, away };
+  }, [club, identity]);
 
-  // qualquer ajuste tático entra em vigor na simulação em andamento
-  useEffect(() => {
-    setSim((prev) => (prev ? { ...prev, home: { ...prev.home, instructions } } : prev));
-  }, [instructions]);
-
-  // clock controlado: um timeout por minuto, sem travar a UI.
-  // Minutos de perigo ganham tempo extra para a jogada 2D se desenrolar.
-  useEffect(() => {
-    if (!running || !sim || sim.finished) return;
-    const last = sim.events[sim.events.length - 1];
-    const dangerous =
-      !!last && last.minute === sim.minute && (last.kind === "gol" || last.kind === "defesa" || last.kind === "falta");
-    const delay = dangerous ? Math.max(speed, last.kind === "gol" ? 3600 : 2600) : speed;
-    timer.current = window.setTimeout(() => {
-      setSim((prev) => (prev ? simulateMinute(aiAdjust(prev)) : prev));
-    }, delay);
-    return () => {
-      if (timer.current) window.clearTimeout(timer.current);
-    };
-  }, [running, sim, speed]);
-
-
-  useEffect(() => {
-    if (sim?.finished) setRunning(false);
-  }, [sim?.finished]);
-
-  const skipToEnd = () => {
-    setRunning(false);
-    setSim((prev) => {
-      if (!prev) return prev;
-      let s = prev;
-      while (!s.finished) s = simulateMinute(aiAdjust(s));
-      return s;
-    });
-  };
-
-  /** Avança minutos até surgir uma nova finalização (ou o fim do jogo). */
-  const skipToNextChance = () => {
-    setRunning(false);
-    setSim((prev) => {
-      if (!prev) return prev;
-      const baseShots = prev.shots.home + prev.shots.away;
-      let s = prev;
-      let guard = 0;
-      while (!s.finished && s.shots.home + s.shots.away === baseShots && guard < 90) {
-        s = simulateMinute(aiAdjust(s));
-        guard += 1;
+  const launch = useCallback(
+    (paidStake: number) => {
+      const { home, away } = buildTeams();
+      if (MATCH_MODES[mode].consumesContract) {
+        consumeContractGames(
+          [...home.starters, ...home.bench].map((p) => p.id),
+          [...home.starters, ...home.bench],
+        );
       }
-      return s;
-    });
+      setLive({ home, away, stake: paidStake });
+      setModalOpen(false);
+    },
+    [buildTeams, mode],
+  );
+
+  const start = () => {
+    if (mode === "simulation") {
+      launch(0);
+      return;
+    }
+    setModalOpen(true);
   };
 
-  const setRole = (playerId: string, roleId: PlayerRoleId) =>
-    setSim((prev) =>
-      prev
-        ? {
-            ...prev,
-            home: {
-              ...prev.home,
-              starters: prev.home.starters.map((p) => (p.id === playerId ? { ...p, role: roleId } : p)),
-            },
-          }
-        : prev,
-    );
+  const confirmEntry = () => {
+    const label = mode === "x1" ? `Aposta X1 de ${cost} moedas` : "Inscrição em partida oficial";
+    const res = spendCoins(cost, mode === "x1" ? "X1_STAKE" : "OFFICIAL_ENTRY", label);
+    if ("error" in res) return;
+    launch(cost);
+  };
 
-  const setPosture = (posture: MatchPosture) =>
-    setSim((prev) => (prev ? { ...prev, home: { ...prev.home, posture } } : prev));
+  const handleFinish = useCallback(
+    (sim: MatchSim) => {
+      const result: "win" | "loss" | "draw" =
+        sim.score.home > sim.score.away ? "win" : sim.score.home < sim.score.away ? "loss" : "draw";
+      const score = `${sim.score.home}-${sim.score.away}`;
+      if (mode === "official") {
+        settleOfficialMatch({
+          result,
+          reward: OFFICIAL_REWARD[result],
+          xp: OFFICIAL_XP[result],
+          opponent: sim.away.name,
+          score,
+        });
+      }
+      if (mode === "x1" && live) {
+        settleX1({ stake: live.stake, result, opponent: sim.away.name, score, feeRate: BURN_RATE });
+      }
 
-  const doSub = (outId: string, inId: string) =>
-    setSim((prev) => {
-      if (!prev) return prev;
-      const outName = prev.home.starters.find((p) => p.id === outId)?.name ?? "titular";
-      const inName = prev.home.bench.find((p) => p.id === inId)?.name ?? "reserva";
-      const home = substitute(prev.home, outId, inId);
-      if (home === prev.home) return prev;
-      return pushSubEvent({ ...prev, home }, "home", outName, inName);
-    });
+    },
+    [mode, live],
+  );
 
   return (
     <main className="min-h-screen bg-background">
       <GameNav />
       <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 md:px-8">
         <header className="space-y-1">
-          <h1 className="text-2xl font-bold text-foreground">Simulação de partida ao vivo</h1>
+          <h1 className="text-2xl font-bold text-foreground">Arena de partidas</h1>
           <p className="text-sm text-muted-foreground">
-            Duelos ponderados por atributos, bônus tático, RNG controlado e fôlego caindo minuto a minuto.
+            Mesma jogabilidade nos três modos: radar 2D, funções individuais, substituições e narração ao vivo.
           </p>
         </header>
 
-        {!sim ? (
-          <Card>
-            <CardHeader>
-              <CardTitle>Partida demonstrativa</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <DemoCard
-                  title={identity?.name ?? "Rio Verde FC"}
-                  desc="Seu clube · Favorito · Overall 82 · Ofensiva"
-                />
-                <DemoCard title="Serra Azul EC" desc="Zebra · Overall 63 · Contra-Ataque" />
-              </div>
-              <Button onClick={startDemo}>Iniciar partida demo</Button>
-            </CardContent>
-          </Card>
-        ) : null}
-
-        {!sim ? (
-          <div className="max-w-2xl">
-            <TeamInstructions
-              instructions={instructions}
-              starters={previewSquad}
-              onChange={setInstructions}
-              onSave={saveInstructions}
-            />
-          </div>
-        ) : (
+        {!live ? (
           <>
-            <Scoreboard
-              sim={sim}
-              running={running}
-              speed={speed}
-              onToggle={() => setRunning((r) => !r)}
-              onSpeed={setSpeed}
-              onSkip={skipToEnd}
-              onSkipChance={skipToNextChance}
-              homeIdentity={identity}
-            />
-            <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
-              <div className="space-y-6">
-                <Pitch2D
-                  sim={sim}
-                  homeColor={identity?.primary ?? "#2563eb"}
-                  awayColor="#dc2626"
-                />
-                <MatchLogFeed sim={sim} />
-              </div>
-              <div className="space-y-6">
-                <TeamInstructions
-                  instructions={instructions}
-                  starters={sim.home.starters}
-                  onChange={setInstructions}
-                  onSave={saveInstructions}
-                />
-                <LiveTacticsPanel team={sim.home} onPosture={setPosture} onSub={doSub} onRole={setRole} disabled={sim.finished} />
-                <Card>
-                  <CardContent className="space-y-2 pt-6 text-xs text-muted-foreground">
-                    <p>
-                      Adversário: <span className="text-foreground">{sim.away.posture}</span> · overall{" "}
-                      {teamOverall(sim.away)}
-                    </p>
-                    <p>Ele reage ao placar a partir dos 60 minutos — antecipe a mudança de postura.</p>
-                    <Button variant="outline" size="sm" onClick={startDemo}>
-                      Reiniciar demo
-                    </Button>
-                  </CardContent>
-                </Card>
-              </div>
+            <Card>
+              <CardHeader>
+                <CardTitle>Escolha o modo</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid gap-3 md:grid-cols-3">
+                  {(Object.keys(MATCH_MODES) as MatchMode[]).map((key) => {
+                    const info = MATCH_MODES[key];
+                    const price = key === "official" ? OFFICIAL_ENTRY_FEE : key === "x1" ? stake : 0;
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => navigate({ to: "/match", search: { mode: key } })}
+                        className={`rounded-lg border p-4 text-left transition ${
+                          mode === key ? "border-primary bg-primary/5" : "border-border hover:border-primary/50"
+                        }`}
+                      >
+                        <p className="font-semibold text-foreground">
+                          {info.emoji} {info.label}
+                        </p>
+                        <p className="mt-1 text-xs text-muted-foreground">{info.description}</p>
+                        <Badge variant="outline" className="mt-3 text-xs">
+                          {price === 0 ? "Grátis" : `🪙 ${price}`}
+                        </Badge>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {mode === "x1" ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs text-muted-foreground">Aposta:</span>
+                    {X1_MATCH_STAKES.map((value) => (
+                      <Button
+                        key={value}
+                        size="sm"
+                        variant={stake === value ? "default" : "outline"}
+                        onClick={() => setStake(value)}
+                      >
+                        🪙 {value}
+                      </Button>
+                    ))}
+                  </div>
+                ) : null}
+
+                <div className="flex items-center gap-3">
+                  <Button onClick={start}>
+                    {mode === "simulation" ? "Iniciar treino livre" : "Inscrever e jogar"}
+                  </Button>
+                  <span className="text-xs text-muted-foreground">Saldo: 🪙 {balance}</span>
+                </div>
+              </CardContent>
+            </Card>
+
+            <div className="max-w-2xl">
+              <TeamInstructions
+                instructions={instructions}
+                starters={previewSquad}
+                onChange={setInstructions}
+                onSave={saveInstructions}
+              />
             </div>
           </>
+        ) : (
+          <MatchArena
+            key={`${mode}-${live.stake}`}
+            mode={mode}
+            stake={live.stake}
+            home={live.home}
+            away={live.away}
+            instructions={instructions}
+            onInstructions={setInstructions}
+            homeIdentity={identity}
+            onFinish={handleFinish}
+            onRestart={() => setLive(null)}
+          />
         )}
+
+        <MatchEntryModal
+          open={modalOpen}
+          mode={mode}
+          cost={cost}
+          balance={balance}
+          stake={stake}
+          onStake={setStake}
+          onOpenChange={setModalOpen}
+          onConfirm={confirmEntry}
+          onFreeMode={() => {
+            setModalOpen(false);
+            navigate({ to: "/match", search: { mode: "simulation" } });
+          }}
+        />
       </div>
     </main>
   );
-}
-
-function DemoCard({ title, desc }: { title: string; desc: string }) {
-  return (
-    <div className="rounded-lg border border-border p-4">
-      <p className="font-semibold text-foreground">{title}</p>
-      <p className="text-xs text-muted-foreground">{desc}</p>
-    </div>
-  );
-}
-
-/** IA simples do visitante: muda de postura conforme o placar após os 60'. */
-function aiAdjust(sim: MatchSim): MatchSim {
-  if (sim.minute < 60) return sim;
-  const diff = sim.score.away - sim.score.home;
-  const posture: MatchPosture = diff < 0 ? "ofensiva" : diff > 0 ? "retranca" : sim.away.posture;
-  if (posture === sim.away.posture) return sim;
-  return { ...sim, away: { ...sim.away, posture } };
 }

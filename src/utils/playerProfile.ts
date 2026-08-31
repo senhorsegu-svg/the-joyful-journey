@@ -217,3 +217,22 @@ export function attrColor(value: number) {
   if (value >= 60) return "bg-amber-500";
   return "bg-red-500";
 }
+
+/**
+ * Consome 1 partida do contrato dos atletas utilizados (titulares + reservas
+ * que entraram) e persiste o resultado.
+ */
+export function consumeContractGames(playerIds: string[], squad: MatchPlayer[]): ContractMap {
+  const map = loadContracts(squad);
+  for (const id of playerIds) {
+    const contract = map[id];
+    if (!contract) continue;
+    map[id] = {
+      ...contract,
+      gamesLeft: Math.max(0, contract.gamesLeft - 1),
+      matches: contract.matches + 1,
+    };
+  }
+  saveContracts(map);
+  return map;
+}

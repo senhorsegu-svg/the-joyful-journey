@@ -195,10 +195,12 @@ export function settleX1(args: {
   result: "win" | "loss" | "draw";
   opponent: string;
   score: string;
+  /** Taxa queimada sobre o pote (default: taxa padrão do X1). */
+  feeRate?: number;
 }): X1Settlement {
-  const { stake, result, opponent, score } = args;
+  const { stake, result, opponent, score, feeRate = X1_FEE_RATE } = args;
   const pot = stake * 2;
-  const fee = result === "win" ? Math.round(pot * X1_FEE_RATE) : 0;
+  const fee = result === "win" ? Math.round(pot * feeRate) : 0;
   const payout = result === "win" ? pot - fee : result === "draw" ? stake : 0;
 
   setSave((s) => {
@@ -270,4 +272,38 @@ export function spendCoins(
     log: [`${description} (-${amount} moedas).`, ...s.log].slice(0, 30),
   } as GameSave));
   return { ok: true, balance };
+}
+
+/* ================== Partida oficial (PvE com taxa) ================== */
+
+export function getClubXp(save: GameSave): number {
+  return (save as GameSave & { xp?: number }).xp ?? 0;
+}
+
+/** Paga a premiação da partida oficial e credita XP do clube. */
+export function settleOfficialMatch(args: {
+  result: "win" | "loss" | "draw";
+  reward: number;
+  xp: number;
+  opponent: string;
+  score: string;
+}) {
+  const { result, reward, xp, opponent, score } = args;
+  setSave((s) => ({
+    ...s,
+    club: { ...s.club, coins: s.club.coins + reward },
+    xp: getClubXp(s) + xp,
+    record: {
+      wins: s.record.wins + (result === "win" ? 1 : 0),
+      draws: s.record.draws + (result === "draw" ? 1 : 0),
+      losses: s.record.losses + (result === "loss" ? 1 : 0),
+    },
+    transactions: reward
+      ? [{ type: "INCOME", category: "OFFICIAL_MATCH", amount: reward, timestamp: Date.now() }, ...getTransactions(s)].slice(0, 50)
+      : getTransactions(s),
+    log: [
+      `Partida oficial vs ${opponent} (${score}): +${reward} moedas, +${xp} XP.`,
+      ...s.log,
+    ].slice(0, 30),
+  } as GameSave));
 }
