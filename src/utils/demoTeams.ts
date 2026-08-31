@@ -1,4 +1,5 @@
 import type { MatchPlayer, MatchPositionGroup, MatchTeam } from "./matchEngine";
+import type { PlayerRoleId } from "./playerRoles";
 
 const FIRST = [
   "Ravi",
@@ -40,7 +41,36 @@ const LAST = [
 const SHAPE: MatchPositionGroup[] = ["GK", "DEF", "DEF", "DEF", "DEF", "MID", "MID", "MID", "MID", "ATK", "ATK"];
 const BENCH_SHAPE: MatchPositionGroup[] = ["DEF", "MID", "MID", "ATK", "GK"];
 
-function makePlayer(prefix: string, index: number, group: MatchPositionGroup, overall: number): MatchPlayer {
+/** Funções padrão por vaga da formação (laterais nas pontas da linha de 4). */
+const STARTER_ROLES: PlayerRoleId[] = [
+  "gk-tradicional",
+  "def-lateral-defensivo",
+  "def-equilibrado",
+  "def-destruidor",
+  "def-lateral-atacante",
+  "mid-combativo",
+  "mid-regista",
+  "mid-organizador-avancado",
+  "mid-extremo",
+  "atk-finalizador",
+  "atk-segundo-avancado",
+];
+
+const BENCH_ROLES: PlayerRoleId[] = [
+  "def-equilibrado",
+  "mid-box-to-box",
+  "mid-equilibrado",
+  "atk-pivo",
+  "gk-tradicional",
+];
+
+function makePlayer(
+  prefix: string,
+  index: number,
+  group: MatchPositionGroup,
+  overall: number,
+  role?: PlayerRoleId,
+): MatchPlayer {
   const spread = () => Math.round(overall - 6 + Math.random() * 12);
   const base = spread();
   return {
@@ -51,6 +81,7 @@ function makePlayer(prefix: string, index: number, group: MatchPositionGroup, ov
     passing: group === "MID" ? Math.min(99, base + 5) : base,
     defending: group === "GK" || group === "DEF" ? Math.min(99, base + 6) : Math.max(20, base - 8),
     stamina: 100,
+    role,
   };
 }
 
@@ -67,8 +98,8 @@ function buildTeam(
     badge,
     posture,
     subsUsed: 0,
-    starters: SHAPE.map((group, i) => makePlayer(id, i, group, overall)),
-    bench: BENCH_SHAPE.map((group, i) => makePlayer(`${id}b`, i + 20, group, overall - 4)),
+    starters: SHAPE.map((group, i) => makePlayer(id, i, group, overall, STARTER_ROLES[i])),
+    bench: BENCH_SHAPE.map((group, i) => makePlayer(`${id}b`, i + 20, group, overall - 4, BENCH_ROLES[i])),
   };
 }
 
