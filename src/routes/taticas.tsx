@@ -6,6 +6,7 @@ import { PlayerProfileModal } from "@/components/club/PlayerProfileModal";
 import { SquadTable } from "@/components/club/SquadTable";
 import { GameNav } from "@/components/game/GameNav";
 import { RoleSelector } from "@/components/lineup/RoleSelector";
+import { AutoTacticsBar } from "@/components/tactics/AutoTacticsBar";
 import { BenchPanel, FormationPitch } from "@/components/tactics/FormationPitch";
 import { TeamInstructions } from "@/components/tactics/TeamInstructions";
 import { Badge } from "@/components/ui/badge";
@@ -34,6 +35,7 @@ import {
   saveContracts,
   type ContractMap,
 } from "@/utils/playerProfile";
+import { generateBestTactics, type AutoMode, type AutoTacticsPlan } from "@/utils/tacticsAssistant";
 import {
   DEFAULT_INSTRUCTIONS,
   saveInstructions,
@@ -71,6 +73,9 @@ function TacticsHub() {
   const [dirty, setDirty] = useState(false);
   const [contracts, setContracts] = useState<ContractMap>({});
   const [profileId, setProfileId] = useState<string | null>(null);
+  const [snapshot, setSnapshot] = useState<
+    { squad: MatchPlayer[]; setup: ClubTacticSetup; instructions: Instructions; dirty: boolean } | null
+  >(null);
 
   // estado persistido é lido após a hidratação (localStorage)
   useEffect(() => {
@@ -192,6 +197,37 @@ function TacticsHub() {
     setDirty(true);
   };
 
+  /** Roda o assistente e aplica o plano imediatamente (pré-visualização). */
+  const runAssistant = (mode: AutoMode): AutoTacticsPlan | null => {
+    if (!setup) return null;
+    const plan = generateBestTactics(squad, { mode, contracts, base: instructions });
+    if (!plan) {
+      toast.error("Elenco insuficiente", { description: "São necessários pelo menos 11 jogadores." });
+      return null;
+    }
+    setSnapshot({ squad, setup, instructions, dirty });
+    setSquad((prev) => prev.map((p) => ({ ...p, role: plan.roles[p.id] ?? p.role })));
+    setSetup({ formation: plan.formation, starters: plan.starters, bench: plan.bench });
+    setInstructions(plan.instructions);
+    setDirty(true);
+    return plan;
+  };
+
+  const confirmAssistant = () => {
+    setSnapshot(null);
+    saveAll();
+  };
+
+  const undoAssistant = () => {
+    if (!snapshot) return;
+    setSquad(snapshot.squad);
+    setSetup(snapshot.setup);
+    setInstructions(snapshot.instructions);
+    setDirty(snapshot.dirty);
+    setSnapshot(null);
+    toast.info("Sugestão desfeita", { description: "A tática anterior foi restaurada." });
+  };
+
   const saveAll = () => {
     if (!setup) return;
     saveSquad(squad);
@@ -240,6 +276,19 @@ function TacticsHub() {
             </Button>
           </div>
         </header>
+
+        <Card className="border-primary/30 bg-primary/5">
+          <CardContent className="flex flex-wrap items-center justify-between gap-3 py-4">
+            <div className="space-y-1">
+              <p className="text-sm font-semibold text-foreground">Tática Automática</p>
+              <p className="text-xs text-muted-foreground">
+                O assistente analisa overall, fôlego, contrato e atributos para montar formação, 11 ideal, funções e
+                instruções em um clique.
+              </p>
+            </div>
+            <AutoTacticsBar onRun={runAssistant} onConfirm={confirmAssistant} onUndo={undoAssistant} />
+          </CardContent>
+        </Card>
 
         <div className="grid gap-6 lg:grid-cols-[minmax(0,420px)_1fr]">
           <Card className="border-emerald-500/20">
