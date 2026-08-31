@@ -383,7 +383,7 @@ function TacticsHub() {
                               ) : null}
                             </p>
                           </div>
-                          <RoleSelector player={p} onChange={(role) => changeRole(p.id, role)} />
+                          <RoleSelector player={p} slotTag={slot?.tag} onChange={(role) => changeRole(p.id, role)} />
                         </div>
                       );
                     })}
