@@ -146,11 +146,9 @@ function MatchDashboard() {
         });
       }
       if (mode === "x1" && live) {
-        const pot = live.stake * 2;
-        const payout = result === "win" ? Math.round(pot * (1 - BURN_RATE)) : result === "draw" ? live.stake : 0;
-        settleX1({ stake: live.stake, result, opponent: sim.away.name, score });
-        void payout;
+        settleX1({ stake: live.stake, result, opponent: sim.away.name, score, feeRate: BURN_RATE });
       }
+
     },
     [mode, live],
   );
