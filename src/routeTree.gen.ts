@@ -22,6 +22,7 @@ import { Route as AuthenticatedConferirRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedMaisRouteImport } from './routes/_authenticated/mais'
 import { Route as AuthenticatedSorteioRouteImport } from './routes/_authenticated/sorteio'
 import { Route as AuthenticatedVenderRouteImport } from './routes/_authenticated/vender'
+import { Route as CartelaTokenRouteImport } from './routes/cartela.$token'
 import { Route as JogadorIdRouteImport } from './routes/jogador.$id'
 
 const IndexRoute = IndexRouteImport.update({
@@ -88,6 +89,11 @@ const AuthenticatedVenderRoute = AuthenticatedVenderRouteImport.update({
   path: '/vender',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const CartelaTokenRoute = CartelaTokenRouteImport.update({
+  id: '/cartela/$token',
+  path: '/cartela/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const JogadorIdRoute = JogadorIdRouteImport.update({
   id: '/jogador/$id',
   path: '/jogador/$id',
@@ -107,6 +113,7 @@ export interface FileRoutesByFullPath {
   '/mais': typeof AuthenticatedMaisRoute
   '/sorteio': typeof AuthenticatedSorteioRoute
   '/vender': typeof AuthenticatedVenderRoute
+  '/cartela/$token': typeof CartelaTokenRoute
   '/jogador/$id': typeof JogadorIdRoute
 }
 export interface FileRoutesByTo {
@@ -122,6 +129,7 @@ export interface FileRoutesByTo {
   '/mais': typeof AuthenticatedMaisRoute
   '/sorteio': typeof AuthenticatedSorteioRoute
   '/vender': typeof AuthenticatedVenderRoute
+  '/cartela/$token': typeof CartelaTokenRoute
   '/jogador/$id': typeof JogadorIdRoute
 }
 export interface FileRoutesById {
@@ -139,6 +147,7 @@ export interface FileRoutesById {
   '/_authenticated/mais': typeof AuthenticatedMaisRoute
   '/_authenticated/sorteio': typeof AuthenticatedSorteioRoute
   '/_authenticated/vender': typeof AuthenticatedVenderRoute
+  '/cartela/$token': typeof CartelaTokenRoute
   '/jogador/$id': typeof JogadorIdRoute
 }
 export interface FileRouteTypes {
@@ -156,6 +165,7 @@ export interface FileRouteTypes {
     | '/mais'
     | '/sorteio'
     | '/vender'
+    | '/cartela/$token'
     | '/jogador/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -171,6 +181,7 @@ export interface FileRouteTypes {
     | '/mais'
     | '/sorteio'
     | '/vender'
+    | '/cartela/$token'
     | '/jogador/$id'
   id:
     | '__root__'
@@ -187,6 +198,7 @@ export interface FileRouteTypes {
     | '/_authenticated/mais'
     | '/_authenticated/sorteio'
     | '/_authenticated/vender'
+    | '/cartela/$token'
     | '/jogador/$id'
   fileRoutesById: FileRoutesById
 }
@@ -200,6 +212,7 @@ export interface RootRouteChildren {
   MatchRoute: typeof MatchRoute
   PainelRoute: typeof PainelRoute
   TaticasRoute: typeof TaticasRoute
+  CartelaTokenRoute: typeof CartelaTokenRoute
   JogadorIdRoute: typeof JogadorIdRoute
 }
 
@@ -296,6 +309,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedVenderRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/cartela/$token': {
+      id: '/cartela/$token'
+      path: '/cartela/$token'
+      fullPath: '/cartela/$token'
+      preLoaderRoute: typeof CartelaTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/jogador/$id': {
       id: '/jogador/$id'
       path: '/jogador/$id'
@@ -333,6 +353,7 @@ const rootRouteChildren: RootRouteChildren = {
   MatchRoute: MatchRoute,
   PainelRoute: PainelRoute,
   TaticasRoute: TaticasRoute,
+  CartelaTokenRoute: CartelaTokenRoute,
   JogadorIdRoute: JogadorIdRoute,
 }
 export const routeTree = rootRouteImport
