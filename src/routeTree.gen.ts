@@ -9,16 +9,16 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
+import { Route as ClubeRouteImport } from './routes/clube'
 import { Route as ElencoRouteImport } from './routes/elenco'
 import { Route as FormacaoRouteImport } from './routes/formacao'
 import { Route as MatchRouteImport } from './routes/match'
 import { Route as TaticasRouteImport } from './routes/taticas'
 import { Route as JogadorIdRouteImport } from './routes/jogador.$id'
 
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const ClubeRoute = ClubeRouteImport.update({
+  id: '/clube',
+  path: '/clube',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ElencoRoute = ElencoRouteImport.update({
@@ -48,7 +48,7 @@ const JogadorIdRoute = JogadorIdRouteImport.update({
 } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
+  '/clube': typeof ClubeRoute
   '/elenco': typeof ElencoRoute
   '/formacao': typeof FormacaoRoute
   '/match': typeof MatchRoute
@@ -56,7 +56,7 @@ export interface FileRoutesByFullPath {
   '/jogador/$id': typeof JogadorIdRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute
+  '/clube': typeof ClubeRoute
   '/elenco': typeof ElencoRoute
   '/formacao': typeof FormacaoRoute
   '/match': typeof MatchRoute
@@ -65,7 +65,7 @@ export interface FileRoutesByTo {
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/': typeof IndexRoute
+  '/clube': typeof ClubeRoute
   '/elenco': typeof ElencoRoute
   '/formacao': typeof FormacaoRoute
   '/match': typeof MatchRoute
@@ -75,12 +75,13 @@ export interface FileRoutesById {
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/elenco' | '/formacao' | '/match' | '/taticas' | '/jogador/$id'
+    '/clube' | '/elenco' | '/formacao' | '/match' | '/taticas' | '/jogador/$id'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/elenco' | '/formacao' | '/match' | '/taticas' | '/jogador/$id'
+  to:
+    '/clube' | '/elenco' | '/formacao' | '/match' | '/taticas' | '/jogador/$id'
   id:
     | '__root__'
-    | '/'
+    | '/clube'
     | '/elenco'
     | '/formacao'
     | '/match'
@@ -89,7 +90,7 @@ export interface FileRouteTypes {
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute
+  ClubeRoute: typeof ClubeRoute
   ElencoRoute: typeof ElencoRoute
   FormacaoRoute: typeof FormacaoRoute
   MatchRoute: typeof MatchRoute
@@ -99,11 +100,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+    '/clube': {
+      id: '/clube'
+      path: '/clube'
+      fullPath: '/clube'
+      preLoaderRoute: typeof ClubeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/elenco': {
@@ -145,7 +146,7 @@ declare module '@tanstack/react-router' {
 }
 
 const rootRouteChildren: RootRouteChildren = {
-  IndexRoute: IndexRoute,
+  ClubeRoute: ClubeRoute,
   ElencoRoute: ElencoRoute,
   FormacaoRoute: FormacaoRoute,
   MatchRoute: MatchRoute,
