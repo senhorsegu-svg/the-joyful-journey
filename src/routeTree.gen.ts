@@ -18,6 +18,7 @@ import { Route as FormacaoRouteImport } from './routes/formacao'
 import { Route as MatchRouteImport } from './routes/match'
 import { Route as TaticasRouteImport } from './routes/taticas'
 import { Route as AuthenticatedConferirRouteImport } from './routes/_authenticated/conferir'
+import { Route as AuthenticatedMaisRouteImport } from './routes/_authenticated/mais'
 import { Route as AuthenticatedSorteioRouteImport } from './routes/_authenticated/sorteio'
 import { Route as AuthenticatedVenderRouteImport } from './routes/_authenticated/vender'
 import { Route as JogadorIdRouteImport } from './routes/jogador.$id'
@@ -66,6 +67,11 @@ const AuthenticatedConferirRoute = AuthenticatedConferirRouteImport.update({
   path: '/conferir',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedMaisRoute = AuthenticatedMaisRouteImport.update({
+  id: '/mais',
+  path: '/mais',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedSorteioRoute = AuthenticatedSorteioRouteImport.update({
   id: '/sorteio',
   path: '/sorteio',
@@ -91,6 +97,7 @@ export interface FileRoutesByFullPath {
   '/match': typeof MatchRoute
   '/taticas': typeof TaticasRoute
   '/conferir': typeof AuthenticatedConferirRoute
+  '/mais': typeof AuthenticatedMaisRoute
   '/sorteio': typeof AuthenticatedSorteioRoute
   '/vender': typeof AuthenticatedVenderRoute
   '/jogador/$id': typeof JogadorIdRoute
@@ -104,6 +111,7 @@ export interface FileRoutesByTo {
   '/match': typeof MatchRoute
   '/taticas': typeof TaticasRoute
   '/conferir': typeof AuthenticatedConferirRoute
+  '/mais': typeof AuthenticatedMaisRoute
   '/sorteio': typeof AuthenticatedSorteioRoute
   '/vender': typeof AuthenticatedVenderRoute
   '/jogador/$id': typeof JogadorIdRoute
@@ -119,6 +127,7 @@ export interface FileRoutesById {
   '/match': typeof MatchRoute
   '/taticas': typeof TaticasRoute
   '/_authenticated/conferir': typeof AuthenticatedConferirRoute
+  '/_authenticated/mais': typeof AuthenticatedMaisRoute
   '/_authenticated/sorteio': typeof AuthenticatedSorteioRoute
   '/_authenticated/vender': typeof AuthenticatedVenderRoute
   '/jogador/$id': typeof JogadorIdRoute
@@ -134,6 +143,7 @@ export interface FileRouteTypes {
     | '/match'
     | '/taticas'
     | '/conferir'
+    | '/mais'
     | '/sorteio'
     | '/vender'
     | '/jogador/$id'
@@ -147,6 +157,7 @@ export interface FileRouteTypes {
     | '/match'
     | '/taticas'
     | '/conferir'
+    | '/mais'
     | '/sorteio'
     | '/vender'
     | '/jogador/$id'
@@ -161,6 +172,7 @@ export interface FileRouteTypes {
     | '/match'
     | '/taticas'
     | '/_authenticated/conferir'
+    | '/_authenticated/mais'
     | '/_authenticated/sorteio'
     | '/_authenticated/vender'
     | '/jogador/$id'
@@ -243,6 +255,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedConferirRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/mais': {
+      id: '/_authenticated/mais'
+      path: '/mais'
+      fullPath: '/mais'
+      preLoaderRoute: typeof AuthenticatedMaisRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/sorteio': {
       id: '/_authenticated/sorteio'
       path: '/sorteio'
@@ -269,12 +288,14 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedConferirRoute: typeof AuthenticatedConferirRoute
+  AuthenticatedMaisRoute: typeof AuthenticatedMaisRoute
   AuthenticatedSorteioRoute: typeof AuthenticatedSorteioRoute
   AuthenticatedVenderRoute: typeof AuthenticatedVenderRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedConferirRoute: AuthenticatedConferirRoute,
+  AuthenticatedMaisRoute: AuthenticatedMaisRoute,
   AuthenticatedSorteioRoute: AuthenticatedSorteioRoute,
   AuthenticatedVenderRoute: AuthenticatedVenderRoute,
 }
