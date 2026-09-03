@@ -16,6 +16,7 @@ import { Route as ClubeRouteImport } from './routes/clube'
 import { Route as ElencoRouteImport } from './routes/elenco'
 import { Route as FormacaoRouteImport } from './routes/formacao'
 import { Route as MatchRouteImport } from './routes/match'
+import { Route as PainelRouteImport } from './routes/painel'
 import { Route as TaticasRouteImport } from './routes/taticas'
 import { Route as AuthenticatedConferirRouteImport } from './routes/_authenticated/conferir'
 import { Route as AuthenticatedMaisRouteImport } from './routes/_authenticated/mais'
@@ -57,6 +58,11 @@ const MatchRoute = MatchRouteImport.update({
   path: '/match',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PainelRoute = PainelRouteImport.update({
+  id: '/painel',
+  path: '/painel',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TaticasRoute = TaticasRouteImport.update({
   id: '/taticas',
   path: '/taticas',
@@ -95,6 +101,7 @@ export interface FileRoutesByFullPath {
   '/elenco': typeof ElencoRoute
   '/formacao': typeof FormacaoRoute
   '/match': typeof MatchRoute
+  '/painel': typeof PainelRoute
   '/taticas': typeof TaticasRoute
   '/conferir': typeof AuthenticatedConferirRoute
   '/mais': typeof AuthenticatedMaisRoute
@@ -109,6 +116,7 @@ export interface FileRoutesByTo {
   '/elenco': typeof ElencoRoute
   '/formacao': typeof FormacaoRoute
   '/match': typeof MatchRoute
+  '/painel': typeof PainelRoute
   '/taticas': typeof TaticasRoute
   '/conferir': typeof AuthenticatedConferirRoute
   '/mais': typeof AuthenticatedMaisRoute
@@ -125,6 +133,7 @@ export interface FileRoutesById {
   '/elenco': typeof ElencoRoute
   '/formacao': typeof FormacaoRoute
   '/match': typeof MatchRoute
+  '/painel': typeof PainelRoute
   '/taticas': typeof TaticasRoute
   '/_authenticated/conferir': typeof AuthenticatedConferirRoute
   '/_authenticated/mais': typeof AuthenticatedMaisRoute
@@ -141,6 +150,7 @@ export interface FileRouteTypes {
     | '/elenco'
     | '/formacao'
     | '/match'
+    | '/painel'
     | '/taticas'
     | '/conferir'
     | '/mais'
@@ -155,6 +165,7 @@ export interface FileRouteTypes {
     | '/elenco'
     | '/formacao'
     | '/match'
+    | '/painel'
     | '/taticas'
     | '/conferir'
     | '/mais'
@@ -170,6 +181,7 @@ export interface FileRouteTypes {
     | '/elenco'
     | '/formacao'
     | '/match'
+    | '/painel'
     | '/taticas'
     | '/_authenticated/conferir'
     | '/_authenticated/mais'
@@ -186,6 +198,7 @@ export interface RootRouteChildren {
   ElencoRoute: typeof ElencoRoute
   FormacaoRoute: typeof FormacaoRoute
   MatchRoute: typeof MatchRoute
+  PainelRoute: typeof PainelRoute
   TaticasRoute: typeof TaticasRoute
   JogadorIdRoute: typeof JogadorIdRoute
 }
@@ -239,6 +252,13 @@ declare module '@tanstack/react-router' {
       path: '/match'
       fullPath: '/match'
       preLoaderRoute: typeof MatchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/painel': {
+      id: '/painel'
+      path: '/painel'
+      fullPath: '/painel'
+      preLoaderRoute: typeof PainelRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/taticas': {
@@ -311,6 +331,7 @@ const rootRouteChildren: RootRouteChildren = {
   ElencoRoute: ElencoRoute,
   FormacaoRoute: FormacaoRoute,
   MatchRoute: MatchRoute,
+  PainelRoute: PainelRoute,
   TaticasRoute: TaticasRoute,
   JogadorIdRoute: JogadorIdRoute,
 }
