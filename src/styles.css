@@ -144,3 +144,26 @@
     color: var(--color-foreground);
   }
 }
+
+/* ---- Detalhes juninos discretos ---- */
+@utility bandeirinhas {
+  background-image: repeating-linear-gradient(
+    135deg,
+    var(--color-primary) 0 12px,
+    var(--color-accent) 12px 24px,
+    var(--color-chart-3) 24px 36px,
+    var(--color-chart-4) 36px 48px
+  );
+}
+
+@utility palha {
+  background-color: var(--color-background);
+  background-image:
+    radial-gradient(circle at 20% 20%, oklch(0.86 0.13 85 / 25%) 0, transparent 45%),
+    radial-gradient(circle at 85% 10%, oklch(0.58 0.19 35 / 12%) 0, transparent 40%),
+    repeating-linear-gradient(
+      45deg,
+      oklch(0.75 0.06 85 / 6%) 0 2px,
+      transparent 2px 9px
+    );
+}
