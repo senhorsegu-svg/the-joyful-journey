@@ -10,15 +10,38 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+import { Route as AuthRouteImport } from './routes/auth'
+import { Route as ClubeRouteImport } from './routes/clube'
 import { Route as ElencoRouteImport } from './routes/elenco'
 import { Route as FormacaoRouteImport } from './routes/formacao'
 import { Route as MatchRouteImport } from './routes/match'
+import { Route as PainelRouteImport } from './routes/painel'
 import { Route as TaticasRouteImport } from './routes/taticas'
+import { Route as AuthenticatedConferirRouteImport } from './routes/_authenticated/conferir'
+import { Route as AuthenticatedMaisRouteImport } from './routes/_authenticated/mais'
+import { Route as AuthenticatedSorteioRouteImport } from './routes/_authenticated/sorteio'
+import { Route as AuthenticatedVenderRouteImport } from './routes/_authenticated/vender'
+import { Route as CartelaTokenRouteImport } from './routes/cartela.$token'
 import { Route as JogadorIdRouteImport } from './routes/jogador.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
+  id: '/_authenticated',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthRoute = AuthRouteImport.update({
+  id: '/auth',
+  path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ClubeRoute = ClubeRouteImport.update({
+  id: '/clube',
+  path: '/clube',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ElencoRoute = ElencoRouteImport.update({
@@ -36,9 +59,39 @@ const MatchRoute = MatchRouteImport.update({
   path: '/match',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PainelRoute = PainelRouteImport.update({
+  id: '/painel',
+  path: '/painel',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TaticasRoute = TaticasRouteImport.update({
   id: '/taticas',
   path: '/taticas',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedConferirRoute = AuthenticatedConferirRouteImport.update({
+  id: '/conferir',
+  path: '/conferir',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedMaisRoute = AuthenticatedMaisRouteImport.update({
+  id: '/mais',
+  path: '/mais',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedSorteioRoute = AuthenticatedSorteioRouteImport.update({
+  id: '/sorteio',
+  path: '/sorteio',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedVenderRoute = AuthenticatedVenderRouteImport.update({
+  id: '/vender',
+  path: '/vender',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const CartelaTokenRoute = CartelaTokenRouteImport.update({
+  id: '/cartela/$token',
+  path: '/cartela/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const JogadorIdRoute = JogadorIdRouteImport.update({
@@ -49,51 +102,117 @@ const JogadorIdRoute = JogadorIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/auth': typeof AuthRoute
+  '/clube': typeof ClubeRoute
   '/elenco': typeof ElencoRoute
   '/formacao': typeof FormacaoRoute
   '/match': typeof MatchRoute
+  '/painel': typeof PainelRoute
   '/taticas': typeof TaticasRoute
+  '/conferir': typeof AuthenticatedConferirRoute
+  '/mais': typeof AuthenticatedMaisRoute
+  '/sorteio': typeof AuthenticatedSorteioRoute
+  '/vender': typeof AuthenticatedVenderRoute
+  '/cartela/$token': typeof CartelaTokenRoute
   '/jogador/$id': typeof JogadorIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/auth': typeof AuthRoute
+  '/clube': typeof ClubeRoute
   '/elenco': typeof ElencoRoute
   '/formacao': typeof FormacaoRoute
   '/match': typeof MatchRoute
+  '/painel': typeof PainelRoute
   '/taticas': typeof TaticasRoute
+  '/conferir': typeof AuthenticatedConferirRoute
+  '/mais': typeof AuthenticatedMaisRoute
+  '/sorteio': typeof AuthenticatedSorteioRoute
+  '/vender': typeof AuthenticatedVenderRoute
+  '/cartela/$token': typeof CartelaTokenRoute
   '/jogador/$id': typeof JogadorIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/auth': typeof AuthRoute
+  '/clube': typeof ClubeRoute
   '/elenco': typeof ElencoRoute
   '/formacao': typeof FormacaoRoute
   '/match': typeof MatchRoute
+  '/painel': typeof PainelRoute
   '/taticas': typeof TaticasRoute
+  '/_authenticated/conferir': typeof AuthenticatedConferirRoute
+  '/_authenticated/mais': typeof AuthenticatedMaisRoute
+  '/_authenticated/sorteio': typeof AuthenticatedSorteioRoute
+  '/_authenticated/vender': typeof AuthenticatedVenderRoute
+  '/cartela/$token': typeof CartelaTokenRoute
   '/jogador/$id': typeof JogadorIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/elenco' | '/formacao' | '/match' | '/taticas' | '/jogador/$id'
-  fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/elenco' | '/formacao' | '/match' | '/taticas' | '/jogador/$id'
-  id:
-    | '__root__'
     | '/'
+    | '/auth'
+    | '/clube'
     | '/elenco'
     | '/formacao'
     | '/match'
+    | '/painel'
     | '/taticas'
+    | '/conferir'
+    | '/mais'
+    | '/sorteio'
+    | '/vender'
+    | '/cartela/$token'
+    | '/jogador/$id'
+  fileRoutesByTo: FileRoutesByTo
+  to:
+    | '/'
+    | '/auth'
+    | '/clube'
+    | '/elenco'
+    | '/formacao'
+    | '/match'
+    | '/painel'
+    | '/taticas'
+    | '/conferir'
+    | '/mais'
+    | '/sorteio'
+    | '/vender'
+    | '/cartela/$token'
+    | '/jogador/$id'
+  id:
+    | '__root__'
+    | '/'
+    | '/_authenticated'
+    | '/auth'
+    | '/clube'
+    | '/elenco'
+    | '/formacao'
+    | '/match'
+    | '/painel'
+    | '/taticas'
+    | '/_authenticated/conferir'
+    | '/_authenticated/mais'
+    | '/_authenticated/sorteio'
+    | '/_authenticated/vender'
+    | '/cartela/$token'
     | '/jogador/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
+  AuthRoute: typeof AuthRoute
+  ClubeRoute: typeof ClubeRoute
   ElencoRoute: typeof ElencoRoute
   FormacaoRoute: typeof FormacaoRoute
   MatchRoute: typeof MatchRoute
+  PainelRoute: typeof PainelRoute
   TaticasRoute: typeof TaticasRoute
+  CartelaTokenRoute: typeof CartelaTokenRoute
   JogadorIdRoute: typeof JogadorIdRoute
 }
 
@@ -104,6 +223,27 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated': {
+      id: '/_authenticated'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AuthenticatedRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth': {
+      id: '/auth'
+      path: '/auth'
+      fullPath: '/auth'
+      preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/clube': {
+      id: '/clube'
+      path: '/clube'
+      fullPath: '/clube'
+      preLoaderRoute: typeof ClubeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/elenco': {
@@ -127,11 +267,53 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MatchRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/painel': {
+      id: '/painel'
+      path: '/painel'
+      fullPath: '/painel'
+      preLoaderRoute: typeof PainelRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/taticas': {
       id: '/taticas'
       path: '/taticas'
       fullPath: '/taticas'
       preLoaderRoute: typeof TaticasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/conferir': {
+      id: '/_authenticated/conferir'
+      path: '/conferir'
+      fullPath: '/conferir'
+      preLoaderRoute: typeof AuthenticatedConferirRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/mais': {
+      id: '/_authenticated/mais'
+      path: '/mais'
+      fullPath: '/mais'
+      preLoaderRoute: typeof AuthenticatedMaisRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/sorteio': {
+      id: '/_authenticated/sorteio'
+      path: '/sorteio'
+      fullPath: '/sorteio'
+      preLoaderRoute: typeof AuthenticatedSorteioRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/vender': {
+      id: '/_authenticated/vender'
+      path: '/vender'
+      fullPath: '/vender'
+      preLoaderRoute: typeof AuthenticatedVenderRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/cartela/$token': {
+      id: '/cartela/$token'
+      path: '/cartela/$token'
+      fullPath: '/cartela/$token'
+      preLoaderRoute: typeof CartelaTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/jogador/$id': {
@@ -144,12 +326,34 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AuthenticatedRouteRouteChildren {
+  AuthenticatedConferirRoute: typeof AuthenticatedConferirRoute
+  AuthenticatedMaisRoute: typeof AuthenticatedMaisRoute
+  AuthenticatedSorteioRoute: typeof AuthenticatedSorteioRoute
+  AuthenticatedVenderRoute: typeof AuthenticatedVenderRoute
+}
+
+const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedConferirRoute: AuthenticatedConferirRoute,
+  AuthenticatedMaisRoute: AuthenticatedMaisRoute,
+  AuthenticatedSorteioRoute: AuthenticatedSorteioRoute,
+  AuthenticatedVenderRoute: AuthenticatedVenderRoute,
+}
+
+const AuthenticatedRouteRouteWithChildren =
+  AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
+  AuthRoute: AuthRoute,
+  ClubeRoute: ClubeRoute,
   ElencoRoute: ElencoRoute,
   FormacaoRoute: FormacaoRoute,
   MatchRoute: MatchRoute,
+  PainelRoute: PainelRoute,
   TaticasRoute: TaticasRoute,
+  CartelaTokenRoute: CartelaTokenRoute,
   JogadorIdRoute: JogadorIdRoute,
 }
 export const routeTree = rootRouteImport

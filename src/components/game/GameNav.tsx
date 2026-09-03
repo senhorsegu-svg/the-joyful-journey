@@ -7,7 +7,7 @@ import { getIdentity } from "@/lib/game/identity";
 import { useGame } from "@/lib/game/store";
 
 const LINKS = [
-  { to: "/", label: "Clube" },
+  { to: "/clube", label: "Clube" },
   { to: "/taticas", label: "Táticas" },
   { to: "/elenco", label: "Vitrine" },
   { to: "/formacao", label: "Centro de formação" },
@@ -39,7 +39,7 @@ export function GameNav() {
               to={l.to}
               className="rounded-md px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
               activeProps={{ className: "bg-accent text-foreground font-medium" }}
-              activeOptions={{ exact: l.to === "/" }}
+              activeOptions={{ exact: false }}
             >
               {l.label}
             </Link>
