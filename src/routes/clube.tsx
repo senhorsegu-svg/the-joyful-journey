@@ -16,7 +16,7 @@ import { getIdentity } from "@/lib/game/identity";
 import type { Posture, Tactic } from "@/lib/game/types";
 import { sellPlayer, useGame } from "@/lib/game/store";
 
-export const Route = createFileRoute("/")({
+export const Route = createFileRoute("/clube")({
   head: () => ({
     meta: [
       { title: "Football NFT — Central do Clube" },
