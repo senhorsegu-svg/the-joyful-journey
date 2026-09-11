@@ -26,16 +26,30 @@ function createSave(): GameSave {
   };
 }
 
+function isValidSave(v: unknown): v is GameSave {
+  const s = v as GameSave | null;
+  return !!s && !!s.club && typeof s.club.name === "string" && Array.isArray(s.club.squad);
+}
+
 function load(): GameSave {
   if (state) return state;
   if (typeof window !== "undefined") {
     const raw = window.localStorage.getItem(KEY);
     if (raw) {
       try {
-        state = JSON.parse(raw) as GameSave;
-        return state;
+        const parsed = JSON.parse(raw) as unknown;
+        if (isValidSave(parsed)) {
+          state = parsed;
+          return state;
+        }
+        throw new Error("shape inválido");
       } catch {
-        /* save corrompido: recria */
+        // Nunca descarta silenciosamente: guarda cópia para recuperação manual
+        try {
+          window.localStorage.setItem(`${KEY}:backup`, raw);
+        } catch {
+          /* sem espaço para backup */
+        }
       }
     }
   }
@@ -45,10 +59,23 @@ function load(): GameSave {
 }
 
 function persist() {
-  if (typeof window !== "undefined" && state) {
+  if (typeof window === "undefined" || !state) return;
+  try {
     window.localStorage.setItem(KEY, JSON.stringify(state));
+  } catch {
+    // Espaço esgotado (normalmente escudo em dataURL): salva sem a imagem
+    try {
+      const identity = state.club.identity;
+      if (identity?.crestImage) {
+        state = { ...state, club: { ...state.club, identity: { ...identity, crestImage: null } } };
+        window.localStorage.setItem(KEY, JSON.stringify(state));
+      }
+    } catch {
+      /* mantém apenas em memória nesta sessão */
+    }
   }
 }
+
 
 export function getSave(): GameSave {
   return load();
