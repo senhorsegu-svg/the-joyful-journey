@@ -40,10 +40,37 @@ export function ClubSettingsForm({ identity, onSaved }: Props) {
       return;
     }
     const reader = new FileReader();
-    reader.onload = () => patch({ crestImage: String(reader.result) });
+    reader.onload = () => {
+      const dataUrl = String(reader.result);
+      if (file.type === "image/svg+xml") {
+        patch({ crestImage: dataUrl });
+        return;
+      }
+      // Reduz para 256px e recomprime: evita estourar o armazenamento local
+      const img = new Image();
+      img.onload = () => {
+        const size = 256;
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          patch({ crestImage: dataUrl });
+          return;
+        }
+        const scale = Math.min(size / img.width, size / img.height);
+        const w = img.width * scale;
+        const h = img.height * scale;
+        ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+        patch({ crestImage: canvas.toDataURL("image/webp", 0.9) });
+      };
+      img.onerror = () => patch({ crestImage: dataUrl });
+      img.src = dataUrl;
+    };
     reader.onerror = () => toast.error("Não foi possível ler o arquivo.");
     reader.readAsDataURL(file);
   };
+
 
   const onDrop = (e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
