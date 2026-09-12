@@ -92,6 +92,7 @@ export function ClubSettingsForm({ identity, onSaved }: Props) {
       return;
     }
     updateClubIdentity(next);
+    setStorageError(getStorageError());
     toast.success("Identidade do clube atualizada!");
     onSaved?.();
   };
