@@ -15,7 +15,7 @@ import {
   validateIdentity,
   type ClubIdentity,
 } from "@/lib/game/identity";
-import { updateClubIdentity } from "@/lib/game/store";
+import { getStorageError, restoreResidualSave, updateClubIdentity } from "@/lib/game/store";
 
 interface Props {
   identity: ClubIdentity;
@@ -213,7 +213,28 @@ export function ClubSettingsForm({ identity, onSaved }: Props) {
           />
         </div>
 
-        <Button onClick={save}>Salvar alterações</Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button onClick={save}>Salvar alterações</Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              const result = restoreResidualSave();
+              if ("error" in result) {
+                toast.error(result.error);
+                return;
+              }
+              toast.success(`Dados anteriores restaurados (${result.players} atletas).`);
+            }}
+          >
+            Tentar restaurar dados anteriores / backup residual
+          </Button>
+        </div>
+        {storageError ? (
+          <p className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">
+            {storageError} Nada foi apagado: seu clube continua carregado nesta sessão.
+          </p>
+        ) : null}
       </div>
 
       <Card className="h-fit overflow-hidden">
