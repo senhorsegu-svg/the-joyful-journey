@@ -4,6 +4,7 @@ import type { Transaction } from "@/config/economy";
 
 import { generateClub, generateOpponent, generatePlayer, rollTier } from "./generator";
 import type { ClubIdentity } from "./identity";
+import { readIdbSave, readSyncSave, scanResidual, writeSave } from "./persistence";
 import type { Club, Player } from "./types";
 
 export interface GameSave {
@@ -13,9 +14,19 @@ export interface GameSave {
   log: string[];
 }
 
-const KEY = "football-nft-save-v1";
 let state: GameSave | null = null;
 const listeners = new Set<() => void>();
+
+/** Último erro de armazenamento, exibido na interface (nunca reseta o clube). */
+let storageError: string | null = null;
+
+export function getStorageError() {
+  return storageError;
+}
+
+function notify() {
+  listeners.forEach((l) => l());
+}
 
 function createSave(): GameSave {
   return {
@@ -26,32 +37,16 @@ function createSave(): GameSave {
   };
 }
 
-function isValidSave(v: unknown): v is GameSave {
-  const s = v as GameSave | null;
-  return !!s && !!s.club && typeof s.club.name === "string" && Array.isArray(s.club.squad);
+function squadCount(save: GameSave | null) {
+  return save?.club.squad.length ?? 0;
 }
 
 function load(): GameSave {
   if (state) return state;
-  if (typeof window !== "undefined") {
-    const raw = window.localStorage.getItem(KEY);
-    if (raw) {
-      try {
-        const parsed = JSON.parse(raw) as unknown;
-        if (isValidSave(parsed)) {
-          state = parsed;
-          return state;
-        }
-        throw new Error("shape inválido");
-      } catch {
-        // Nunca descarta silenciosamente: guarda cópia para recuperação manual
-        try {
-          window.localStorage.setItem(`${KEY}:backup`, raw);
-        } catch {
-          /* sem espaço para backup */
-        }
-      }
-    }
+  const recovered = readSyncSave<GameSave>();
+  if (recovered) {
+    state = recovered;
+    return state;
   }
   state = createSave();
   persist();
@@ -59,23 +54,36 @@ function load(): GameSave {
 }
 
 function persist() {
-  if (typeof window === "undefined" || !state) return;
-  try {
-    window.localStorage.setItem(KEY, JSON.stringify(state));
-  } catch {
-    // Espaço esgotado (normalmente escudo em dataURL): salva sem a imagem
-    try {
-      const identity = state.club.identity;
-      if (identity?.crestImage) {
-        state = { ...state, club: { ...state.club, identity: { ...identity, crestImage: null } } };
-        window.localStorage.setItem(KEY, JSON.stringify(state));
-      }
-    } catch {
-      /* mantém apenas em memória nesta sessão */
-    }
+  if (!state) return;
+  const { error } = writeSave(state);
+  storageError = error ?? null;
+}
+
+/**
+ * Hidrata do IndexedDB (sem limite de cota) quando ele tem um save
+ * mais completo que o encontrado no localStorage.
+ */
+async function hydrateFromIdb() {
+  const stored = await readIdbSave<GameSave>();
+  if (!stored) return;
+  if (!state || squadCount(stored) > squadCount(state)) {
+    state = stored;
+    notify();
   }
 }
 
+/** Recuperação manual: varre todo o armazenamento por dados anteriores. */
+export function restoreResidualSave(): { ok: true; players: number } | { error: string } {
+  const residual = scanResidual<GameSave>();
+  if (!residual) return { error: "Nenhum backup anterior encontrado neste navegador." };
+  if (squadCount(residual) < squadCount(state)) {
+    return { error: "O backup encontrado tem menos dados que o clube atual." };
+  }
+  state = residual;
+  persist();
+  notify();
+  return { ok: true, players: squadCount(residual) };
+}
 
 export function getSave(): GameSave {
   return load();
@@ -84,13 +92,13 @@ export function getSave(): GameSave {
 export function setSave(updater: (save: GameSave) => GameSave) {
   state = updater(load());
   persist();
-  listeners.forEach((l) => l());
+  notify();
 }
 
 export function resetSave() {
   state = createSave();
   persist();
-  listeners.forEach((l) => l());
+  notify();
 }
 
 /** Hook cliente-side: null até a hidratação para evitar mismatch de SSR. */
@@ -101,6 +109,7 @@ export function useGame(): [GameSave | null, typeof setSave] {
     setSnapshot(getSave());
     const listener = () => setSnapshot({ ...getSave() });
     listeners.add(listener);
+    void hydrateFromIdb();
     return () => {
       listeners.delete(listener);
     };
