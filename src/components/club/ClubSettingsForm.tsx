@@ -25,6 +25,7 @@ interface Props {
 export function ClubSettingsForm({ identity, onSaved }: Props) {
   const [draft, setDraft] = useState<ClubIdentity>(identity);
   const [dragging, setDragging] = useState(false);
+  const [storageError, setStorageError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
 
   const patch = (p: Partial<ClubIdentity>) => setDraft((d) => ({ ...d, ...p }));
