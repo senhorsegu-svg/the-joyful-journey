@@ -4,6 +4,7 @@ import type { Transaction } from "@/config/economy";
 
 import { generateClub, generateOpponent, generatePlayer, rollTier } from "./generator";
 import type { ClubIdentity } from "./identity";
+import { readIdbSave, readSyncSave, scanResidual, writeSave } from "./persistence";
 import type { Club, Player } from "./types";
 
 export interface GameSave {
