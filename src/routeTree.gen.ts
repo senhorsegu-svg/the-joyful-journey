@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as ElencoRouteImport } from './routes/elenco'
 import { Route as FormacaoRouteImport } from './routes/formacao'
 import { Route as MatchRouteImport } from './routes/match'
+import { Route as SimuladorRouteImport } from './routes/simulador'
 import { Route as TaticasRouteImport } from './routes/taticas'
 import { Route as JogadorIdRouteImport } from './routes/jogador.$id'
 
@@ -36,6 +37,11 @@ const MatchRoute = MatchRouteImport.update({
   path: '/match',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SimuladorRoute = SimuladorRouteImport.update({
+  id: '/simulador',
+  path: '/simulador',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TaticasRoute = TaticasRouteImport.update({
   id: '/taticas',
   path: '/taticas',
@@ -52,6 +58,7 @@ export interface FileRoutesByFullPath {
   '/elenco': typeof ElencoRoute
   '/formacao': typeof FormacaoRoute
   '/match': typeof MatchRoute
+  '/simulador': typeof SimuladorRoute
   '/taticas': typeof TaticasRoute
   '/jogador/$id': typeof JogadorIdRoute
 }
@@ -60,6 +67,7 @@ export interface FileRoutesByTo {
   '/elenco': typeof ElencoRoute
   '/formacao': typeof FormacaoRoute
   '/match': typeof MatchRoute
+  '/simulador': typeof SimuladorRoute
   '/taticas': typeof TaticasRoute
   '/jogador/$id': typeof JogadorIdRoute
 }
@@ -69,21 +77,36 @@ export interface FileRoutesById {
   '/elenco': typeof ElencoRoute
   '/formacao': typeof FormacaoRoute
   '/match': typeof MatchRoute
+  '/simulador': typeof SimuladorRoute
   '/taticas': typeof TaticasRoute
   '/jogador/$id': typeof JogadorIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/elenco' | '/formacao' | '/match' | '/taticas' | '/jogador/$id'
+    | '/'
+    | '/elenco'
+    | '/formacao'
+    | '/match'
+    | '/simulador'
+    | '/taticas'
+    | '/jogador/$id'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/elenco' | '/formacao' | '/match' | '/taticas' | '/jogador/$id'
+  to:
+    | '/'
+    | '/elenco'
+    | '/formacao'
+    | '/match'
+    | '/simulador'
+    | '/taticas'
+    | '/jogador/$id'
   id:
     | '__root__'
     | '/'
     | '/elenco'
     | '/formacao'
     | '/match'
+    | '/simulador'
     | '/taticas'
     | '/jogador/$id'
   fileRoutesById: FileRoutesById
@@ -93,6 +116,7 @@ export interface RootRouteChildren {
   ElencoRoute: typeof ElencoRoute
   FormacaoRoute: typeof FormacaoRoute
   MatchRoute: typeof MatchRoute
+  SimuladorRoute: typeof SimuladorRoute
   TaticasRoute: typeof TaticasRoute
   JogadorIdRoute: typeof JogadorIdRoute
 }
@@ -127,6 +151,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MatchRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/simulador': {
+      id: '/simulador'
+      path: '/simulador'
+      fullPath: '/simulador'
+      preLoaderRoute: typeof SimuladorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/taticas': {
       id: '/taticas'
       path: '/taticas'
@@ -149,6 +180,7 @@ const rootRouteChildren: RootRouteChildren = {
   ElencoRoute: ElencoRoute,
   FormacaoRoute: FormacaoRoute,
   MatchRoute: MatchRoute,
+  SimuladorRoute: SimuladorRoute,
   TaticasRoute: TaticasRoute,
   JogadorIdRoute: JogadorIdRoute,
 }
