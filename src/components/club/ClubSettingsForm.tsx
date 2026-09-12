@@ -46,10 +46,10 @@ export function ClubSettingsForm({ identity, onSaved }: Props) {
         patch({ crestImage: dataUrl });
         return;
       }
-      // Reduz para 256px e recomprime: evita estourar o armazenamento local
+      // Reduz para 128px e recomprime: evita estourar o armazenamento local
       const img = new Image();
       img.onload = () => {
-        const size = 256;
+        const size = 128;
         const canvas = document.createElement("canvas");
         canvas.width = size;
         canvas.height = size;
@@ -62,7 +62,8 @@ export function ClubSettingsForm({ identity, onSaved }: Props) {
         const w = img.width * scale;
         const h = img.height * scale;
         ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
-        patch({ crestImage: canvas.toDataURL("image/webp", 0.9) });
+        const webp = canvas.toDataURL("image/webp", 0.8);
+        patch({ crestImage: webp.startsWith("data:image/webp") ? webp : canvas.toDataURL("image/jpeg", 0.8) });
       };
       img.onerror = () => patch({ crestImage: dataUrl });
       img.src = dataUrl;
