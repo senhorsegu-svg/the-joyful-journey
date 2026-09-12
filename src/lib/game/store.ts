@@ -109,6 +109,7 @@ export function useGame(): [GameSave | null, typeof setSave] {
     setSnapshot(getSave());
     const listener = () => setSnapshot({ ...getSave() });
     listeners.add(listener);
+    void hydrateFromIdb();
     return () => {
       listeners.delete(listener);
     };
