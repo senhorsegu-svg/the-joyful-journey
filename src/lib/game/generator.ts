@@ -85,10 +85,9 @@ export function generateClub(name?: string): Club {
   };
 }
 
-export function generateOpponent(): Club {
-  const c = generateClub();
-  c.name = pick(CLUBS.filter((n) => n !== c.name));
-  return c;
+/** O adversário nunca recebe o nome do clube do jogador. */
+export function generateOpponent(clubName: string): Club {
+  return generateClub(pick(CLUBS.filter((n) => n !== clubName)));
 }
 
 export { CLUBS };

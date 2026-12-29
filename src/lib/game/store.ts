@@ -25,9 +25,10 @@ function notify() {
 }
 
 function createSave(): GameSave {
+  const club = generateClub();
   return {
-    club: generateClub(),
-    opponent: generateOpponent(),
+    club,
+    opponent: generateOpponent(club.name),
     record: { wins: 0, draws: 0, losses: 0 },
     log: [],
   };
@@ -110,6 +111,7 @@ export async function retrySave() {
   storageStatus = { ...storageStatus, loading: true };
   notify();
   await initialize();
+  return undefined;
 }
 
 export function useStorageStatus() {

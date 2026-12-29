@@ -116,3 +116,10 @@
     }
   }
 }
+
+/* abre espaço para o menu lateral do jogo */
+@media (min-width: 64rem) {
+  main:has([data-game-nav]) {
+    padding-left: 14rem;
+  }
+}

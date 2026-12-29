@@ -13,7 +13,7 @@ export interface StorageRead { current: GameSave | null; candidates: RecoveryCan
 const relevant = (key: string, raw: string) => LEGACY_KEYS.includes(key) || /club|football|backup|clube|save/i.test(key) && /squad|coins|mach[aã]o|identity/i.test(raw) || /"squad"\s*:|mach[aã]o da gama/i.test(raw);
 
 function candidatesFrom(value: unknown, source: string): RecoveryCandidate[] {
-  const timestamp = isDict(value) && typeof value.savedAt === "number" ? value.savedAt : 0;
+  const timestamp = isDict(value) && typeof value["savedAt"] === "number" ? value["savedAt"] : 0;
   return recoverFragments(value).map((save, index) => ({ id: `${source}:${index}`, source, save, savedAt: timestamp }));
 }
 
@@ -69,7 +69,7 @@ export function writeSave(save: GameSave): Promise<{ error: string | null }> {
       const [previous, storedHistory] = await getMany([IDB_KEY, HISTORY_KEY]);
       const history = Array.isArray(storedHistory) ? storedHistory : [];
       const previousSave = sanitizeSave(previous);
-      const previousEntry = previousSave ? { state: previousSave, savedAt: isDict(previous) && typeof previous.savedAt === "number" ? previous.savedAt : 0 } : null;
+      const previousEntry = previousSave ? { state: previousSave, savedAt: isDict(previous) && typeof previous["savedAt"] === "number" ? previous["savedAt"] : 0 } : null;
       await setMany([[IDB_KEY, envelope], [MIRROR_KEY, envelope], [HISTORY_KEY, [...(previousEntry ? [previousEntry] : []), ...history].slice(0, 12)]]);
     } catch { errors.push("Não foi possível salvar no armazenamento principal. O clube permanece em memória."); }
     if (typeof window !== "undefined") {

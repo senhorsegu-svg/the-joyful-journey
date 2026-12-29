@@ -82,160 +82,211 @@ function ClubPage() {
       <div className="mx-auto max-w-6xl space-y-6">
         <GameNav />
 
-        <section
-          aria-labelledby="next-match"
-          className="rounded-2xl border border-border bg-[radial-gradient(ellipse_at_top,oklch(0.36_0.09_150),var(--card)_70%)] p-5 md:p-8"
-        >
-          <h1 id="next-match" className="text-center text-2xl font-bold">
-            Próximo jogo
-          </h1>
-          <div className="mt-5 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
-            {teams.map(({ team, value }, i) => (
-              <div
-                key={i}
-                className={`flex min-w-0 flex-col items-center gap-2 text-center ${i ? "order-3" : ""}`}
-              >
-                <ClubBadge
-                  identity={
-                    i && !team.identity
-                      ? { ...getIdentity(team), primary: "#9f1d2f", secondary: "#f8fafc" }
-                      : getIdentity(team)
-                  }
-                  size={72}
-                />
-                <p className="w-full break-words font-display text-xl font-bold md:text-3xl">
-                  {team.name}
-                </p>
-                <p className="text-sm text-muted-foreground">Força {value}</p>
-              </div>
-            ))}
-            <span className="order-2 font-display text-3xl font-bold text-muted-foreground">x</span>
-          </div>
-          <Button
-            asChild
-            size="lg"
-            className="mx-auto mt-6 flex w-full max-w-xs font-display text-2xl"
-          >
-            <Link to="/match" search={{ mode: "official" }}>
-              Jogar partida
-            </Link>
-          </Button>
-        </section>
-
-        <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          {[
-            ["Campanha", `${record.wins}V ${record.draws}E ${record.losses}D`],
-            ["Forma do elenco", `${stamina}%`],
-            ["Folha semanal", wages.toLocaleString("pt-BR")],
-            ["Estádio", `Nível ${club.stadiumLevel}`],
-          ].map(([label, value]) => (
-            <div key={label} className="rounded-xl border border-border bg-card p-3">
-              <dt className="text-xs text-muted-foreground">{label}</dt>
-              <dd className="font-display text-2xl font-bold tabular-nums">{value}</dd>
-            </div>
-          ))}
-        </dl>
-
-        <div className="grid gap-6 lg:grid-cols-3">
-          <Card>
-            <CardHeader>
-              <CardTitle>Tática</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-2">
-                <Label>Postura</Label>
-                <Select
-                  value={club.tactic.posture}
-                  onValueChange={(v) => updateTactic({ posture: v as Posture })}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {POSTURES.map((p) => (
-                      <SelectItem key={p.value} value={p.value}>
-                        {p.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label>Formação</Label>
-                <Select
-                  value={club.tactic.formation}
-                  onValueChange={(v) => updateTactic({ formation: v as Tactic["formation"] })}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {(["4-4-2", "4-3-3", "5-3-2", "3-5-2"] as const).map((f) => (
-                      <SelectItem key={f} value={f}>
-                        {f}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label>Intensidade: {club.tactic.intensity}</Label>
-                <Slider
-                  min={1}
-                  max={10}
-                  step={1}
-                  value={[club.tactic.intensity]}
-                  onValueChange={([v]) => updateTactic({ intensity: v ?? 6 })}
-                />
-                <p className="text-xs text-muted-foreground">
-                  Intensidade alta aumenta pressão e desgaste do elenco.
-                </p>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Força por setor</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {[
-                ["Ataque", sectors.attack],
-                ["Meio-campo", sectors.midfield],
-                ["Defesa", sectors.defense],
-                ["Goleiro", sectors.keeper],
-              ].map(([label, value]) => (
-                <div key={label as string}>
-                  <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">{label}</span>
-                    <span className="font-medium text-foreground">
-                      {Math.round(value as number)}
-                    </span>
+        <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
+          <div className="min-w-0 space-y-4">
+            <section
+              aria-labelledby="next-match"
+              className="rounded-lg border border-border bg-card p-4"
+            >
+              <h1 id="next-match" className="font-display text-lg font-bold">
+                Próximo jogo
+              </h1>
+              <div className="mt-2 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+                {teams.map(({ team, value }, i) => (
+                  <div
+                    key={i}
+                    className={`flex min-w-0 flex-col items-center gap-2 text-center sm:flex-row sm:text-left ${i ? "order-3 sm:flex-row-reverse sm:text-right" : ""}`}
+                  >
+                    <ClubBadge
+                      identity={
+                        i && !team.identity
+                          ? { ...getIdentity(team), primary: "#9f1d2f", secondary: "#f8fafc" }
+                          : getIdentity(team)
+                      }
+                      size={48}
+                    />
+                    <div className="min-w-0">
+                      <p className="break-words font-display text-xl font-bold md:text-2xl">
+                        {team.name}
+                      </p>
+                      <p className="text-sm text-muted-foreground">Força {value}</p>
+                    </div>
                   </div>
-                  <Progress value={value as number} />
-                </div>
-              ))}
-            </CardContent>
-          </Card>
+                ))}
+                <span className="order-2 font-display text-2xl text-muted-foreground">x</span>
+              </div>
+              <div className="mt-3 flex flex-wrap justify-center gap-2">
+                <Button asChild>
+                  <Link to="/match" search={{ mode: "official" }}>
+                    Jogar partida
+                  </Link>
+                </Button>
+                <Button asChild variant="outline">
+                  <Link to="/taticas">Preparar tática</Link>
+                </Button>
+              </div>
+            </section>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Últimos acontecimentos</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2">
+            <section className="rounded-lg border border-border bg-card">
+              <div className="flex items-center justify-between px-4 py-3">
+                <h2 className="font-display text-lg font-bold">Destaques do elenco</h2>
+                <Link to="/elenco" className="text-sm text-primary hover:underline">
+                  Ver elenco
+                </Link>
+              </div>
+              <table className="w-full text-sm tabular-nums">
+                <thead className="text-xs text-muted-foreground">
+                  <tr className="border-y border-border">
+                    <th className="px-4 py-2 text-left font-medium">Jogador</th>
+                    <th className="px-2 text-right font-medium">Idade</th>
+                    <th className="px-2 text-right font-medium">Força</th>
+                    <th className="px-2 text-right font-medium">Forma</th>
+                    <th className="hidden px-4 text-right font-medium sm:table-cell">Valor</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[...club.squad]
+                    .sort((a, b) => b.overall - a.overall)
+                    .slice(0, 6)
+                    .map((p) => (
+                      <tr key={p.id} className="border-b border-border/50 last:border-0">
+                        <td className="px-4 py-2">
+                          <Link to="/jogador/$id" params={{ id: p.id }} className="hover:underline">
+                            {p.name}
+                          </Link>
+                        </td>
+                        <td className="px-2 text-right">{p.age}</td>
+                        <td className="px-2 text-right font-bold">{p.overall}</td>
+                        <td className="px-2 text-right">{Math.round(p.stamina)}%</td>
+                        <td className="hidden px-4 text-right sm:table-cell">
+                          {p.value.toLocaleString("pt-BR")}
+                        </td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </section>
+
+            <section className="rounded-lg border border-border bg-card">
+              <h2 className="px-4 py-3 font-display text-lg font-bold">Caixa de entrada</h2>
               {log.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  Jogue a primeira partida para começar o histórico.
+                <p className="border-t border-border px-4 py-3 text-sm text-muted-foreground">
+                  Jogue a primeira partida para receber notícias do clube.
                 </p>
               ) : (
-                log.slice(0, 6).map((line, i) => (
-                  <p key={`${line}-${i}`} className="text-sm text-muted-foreground">
-                    {line}
-                  </p>
-                ))
+                <ul className="divide-y divide-border border-t border-border">
+                  {log.slice(0, 6).map((line, i) => (
+                    <li key={`${line}-${i}`} className="px-4 py-2 text-sm">
+                      {line}
+                    </li>
+                  ))}
+                </ul>
               )}
-            </CardContent>
-          </Card>
+            </section>
+          </div>
+
+          <aside className="space-y-4">
+            <section className="rounded-lg border border-border bg-card p-4">
+              <h2 className="font-display text-lg font-bold">Situação do clube</h2>
+              <dl className="mt-2 divide-y divide-border text-sm">
+                {[
+                  ["Campanha", `${record.wins}V ${record.draws}E ${record.losses}D`],
+                  ["Forma do elenco", `${stamina}%`],
+                  ["Folha semanal", wages.toLocaleString("pt-BR")],
+                  [
+                    "Valor do elenco",
+                    club.squad.reduce((n, p) => n + p.value, 0).toLocaleString("pt-BR"),
+                  ],
+                  ["Estádio", `Nível ${club.stadiumLevel}`],
+                ].map(([label, value]) => (
+                  <div key={label} className="flex justify-between gap-3 py-2">
+                    <dt className="text-muted-foreground">{label}</dt>
+                    <dd className="font-medium tabular-nums">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+            <Card className="rounded-lg shadow-none">
+              <CardHeader>
+                <CardTitle>Força por setor</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {[
+                  ["Ataque", sectors.attack],
+                  ["Meio-campo", sectors.midfield],
+                  ["Defesa", sectors.defense],
+                  ["Goleiro", sectors.keeper],
+                ].map(([label, value]) => (
+                  <div key={label as string}>
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">{label}</span>
+                      <span className="font-medium text-foreground">
+                        {Math.round(value as number)}
+                      </span>
+                    </div>
+                    <Progress value={value as number} />
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+
+            <Card className="rounded-lg shadow-none">
+              <CardHeader>
+                <CardTitle>Tática</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="space-y-2">
+                  <Label>Postura</Label>
+                  <Select
+                    value={club.tactic.posture}
+                    onValueChange={(v) => updateTactic({ posture: v as Posture })}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {POSTURES.map((p) => (
+                        <SelectItem key={p.value} value={p.value}>
+                          {p.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label>Formação</Label>
+                  <Select
+                    value={club.tactic.formation}
+                    onValueChange={(v) => updateTactic({ formation: v as Tactic["formation"] })}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {(["4-4-2", "4-3-3", "5-3-2", "3-5-2"] as const).map((f) => (
+                        <SelectItem key={f} value={f}>
+                          {f}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label>Intensidade: {club.tactic.intensity}</Label>
+                  <Slider
+                    min={1}
+                    max={10}
+                    step={1}
+                    value={[club.tactic.intensity]}
+                    onValueChange={([v]) => updateTactic({ intensity: v ?? 6 })}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Intensidade alta aumenta pressão e desgaste do elenco.
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+          </aside>
         </div>
       </div>
     </main>
