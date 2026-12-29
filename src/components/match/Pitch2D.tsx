@@ -1,4 +1,7 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+
+import { drawBall3D, drawPitch3D, drawPlayer3D } from "./view3d";
+import { lastChance } from "./lastChance";
 
 import type { MatchPlayer, MatchSim, MatchTeam } from "@/utils/matchEngine";
 import { getRole, type RoleBehavior } from "@/utils/playerRoles";
@@ -212,11 +215,20 @@ export function Pitch2D({
   sim,
   homeColor = "#2563eb",
   awayColor = "#dc2626",
+  pace = 1,
+  onResolve,
 }: {
   sim: MatchSim;
   homeColor?: string;
   awayColor?: string;
+  /** multiplicador de velocidade da animação */
+  pace?: number;
+  /** chamado quando o desfecho do lance aparece no campo */
+  onResolve?: (eventId: string) => void;
 }) {
+  const [three, setThree] = useState(true);
+  const optsRef = useRef({ three, pace, onResolve });
+  optsRef.current = { three, pace, onResolve };
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const simRef = useRef(sim);
   simRef.current = sim;
@@ -233,6 +245,7 @@ export function Pitch2D({
   }, [starterKey]);
 
   const ballRef = useRef({ x: 0.5, y: 0.5 });
+  const flightRef = useRef({ key: "", total: 0 });
   const playRef = useRef<Play | null>(null);
   const lastEventRef = useRef<string>("");
   const idleRef = useRef({ tx: 0.5, ty: 0.5, side: "home" as "home" | "away", nextAt: 0 });
@@ -258,16 +271,18 @@ export function Pitch2D({
         canvas.style.height = `${h}px`;
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      drawPitch(ctx, w, h);
+      const { three, pace, onResolve } = optsRef.current;
+      if (three) drawPitch3D(ctx, w, h);
+      else drawPitch(ctx, w, h);
 
       const dt = lastFrameRef.current ? Math.min(0.05, (time - lastFrameRef.current) / 1000) : 0.016;
       lastFrameRef.current = time;
 
       // ---- dispara uma nova jogada quando o engine gera um lance ----
-      const last = current.events[current.events.length - 1];
+      const last = lastChance(current);
       if (last && last.id !== lastEventRef.current) {
         lastEventRef.current = last.id;
-        if ((last.kind === "gol" || last.kind === "defesa" || last.kind === "falta") && last.side !== "neutral") {
+        if (last.side !== "neutral") {
           const outcome: Play["outcome"] =
             last.kind === "gol"
               ? "gol"
@@ -301,7 +316,9 @@ export function Pitch2D({
         const dist = Math.hypot(dx, dy);
         if (dist < 0.012) {
           if (play.arrivedAt === null) play.arrivedAt = time;
-          if (time - play.arrivedAt >= step.dwell) {
+          // o placar só muda quando a bola chega ao desfecho
+          if (step.phase === "climax") onResolve?.(play.eventId);
+          if (time - play.arrivedAt >= step.dwell / pace) {
             if (play.idx + 1 < play.steps.length) {
               play.idx += 1;
               play.arrivedAt = null;
@@ -311,7 +328,7 @@ export function Pitch2D({
             }
           }
         } else {
-          const move = Math.min(dist, speed * dt);
+          const move = Math.min(dist, speed * pace * dt);
           // desaceleração nos passes / velocidade constante nos chutes
           const ease = step.kind === "shot" ? 1 : clamp(dist * 6, 0.35, 1);
           ballRef.current.x += (dx / dist) * move * ease;
@@ -462,6 +479,24 @@ export function Pitch2D({
       // ---- desenho dos dots ----
       const r = Math.max(7, w * 0.014);
       const showRoles = w >= 600;
+      if (three) {
+        // altura da bola: arco em passes e chutes
+        const step = playRef.current?.steps[playRef.current.idx];
+        const left = step ? Math.hypot(step.tx - ball.x, step.ty - ball.y) : 0;
+        const key = step ? `${playRef.current!.eventId}:${playRef.current!.idx}` : "";
+        if (flightRef.current.key !== key) flightRef.current = { key, total: left };
+        const done = flightRef.current.total ? clamp(1 - left / flightRef.current.total, 0, 1) : 0;
+        const arc = step?.kind === "shot" ? 0.035 : step?.kind === "pass" ? 0.025 : 0;
+        const actors = [
+          ...dotsRef.current.map((d) => ({
+            v: d.y,
+            draw: () =>
+              drawPlayer3D(ctx, w, h, d.x, d.y, d.side === "home" ? homeColor : awayColor, d.number, d.group === "GK"),
+          })),
+          { v: ball.y, draw: () => drawBall3D(ctx, w, h, ball.x, ball.y, Math.sin(done * Math.PI) * arc) },
+        ];
+        actors.sort((p, q) => p.v - q.v).forEach((actor) => actor.draw());
+      } else {
       for (const d of dotsRef.current) {
         const px = d.x * w;
         const py = d.y * h;
@@ -496,6 +531,8 @@ export function Pitch2D({
       ctx.lineWidth = 1;
       ctx.stroke();
 
+      }
+
       raf = requestAnimationFrame(render);
     };
 
@@ -507,6 +544,19 @@ export function Pitch2D({
 
   return (
     <div className="space-y-2">
+      <div className="flex justify-end gap-1">
+        {[true, false].map((value) => (
+          <button
+            key={String(value)}
+            type="button"
+            aria-pressed={three === value}
+            onClick={() => setThree(value)}
+            className={`rounded-md border border-border px-3 py-1 text-xs ${three === value ? "bg-accent font-semibold" : "text-muted-foreground"}`}
+          >
+            {value ? "3D" : "2D"}
+          </button>
+        ))}
+      </div>
       <canvas
         ref={canvasRef}
         role="img"

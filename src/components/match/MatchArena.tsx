@@ -19,6 +19,7 @@ import {
   type MatchSim,
   type MatchTeam,
 } from "@/utils/matchEngine";
+import { lastChance } from "./lastChance";
 import type { PlayerRoleId } from "@/utils/playerRoles";
 import { teamOverall } from "@/utils/demoTeams";
 import {
@@ -62,6 +63,13 @@ export function MatchArena({
   const timer = useRef<number | null>(null);
   const settled = useRef(false);
   const info = MATCH_MODES[mode];
+  const [revealed, setRevealed] = useState("");
+  const chance = lastChance(sim);
+  const pending = !!chance && chance.id !== revealed;
+  const shownRef = useRef(sim);
+  if (!pending) shownRef.current = sim;
+  // placar e narração esperam a bola chegar
+  const shown = shownRef.current;
 
   // ajustes táticos entram em vigor na simulação em andamento
   useEffect(() => {
@@ -69,18 +77,21 @@ export function MatchArena({
   }, [instructions]);
 
   useEffect(() => {
-    if (!running || sim.finished) return;
-    const last = sim.events[sim.events.length - 1];
-    const dangerous =
-      !!last && last.minute === sim.minute && (last.kind === "gol" || last.kind === "defesa" || last.kind === "falta");
-    const delay = dangerous ? Math.max(speed, last.kind === "gol" ? 3600 : 2600) : speed;
+    if (!running || sim.finished || pending) return;
     timer.current = window.setTimeout(() => {
       setSim((prev) => simulateMinute(aiAdjust(prev)));
-    }, delay);
+    }, speed);
     return () => {
       if (timer.current) window.clearTimeout(timer.current);
     };
-  }, [running, sim, speed]);
+  }, [running, sim, speed, pending]);
+
+  // reserva: se a animação não avisar (aba oculta, por exemplo), libera o lance
+  useEffect(() => {
+    if (!pending || !chance) return;
+    const id = window.setTimeout(() => setRevealed(chance.id), 10000);
+    return () => window.clearTimeout(id);
+  }, [pending, chance]);
 
   useEffect(() => {
     if (!sim.finished) return;
@@ -147,7 +158,7 @@ export function MatchArena({
       </div>
 
       <Scoreboard
-        sim={sim}
+        sim={shown}
         running={running}
         speed={speed}
         onToggle={() => setRunning((r) => !r)}
@@ -158,12 +169,18 @@ export function MatchArena({
         homeColor={homeColor}
         awayColor={AWAY_COLOR}
       >
-        <Pitch2D sim={sim} homeColor={homeColor} awayColor={AWAY_COLOR} />
+        <Pitch2D
+          sim={sim}
+          homeColor={homeColor}
+          awayColor={AWAY_COLOR}
+          pace={speed >= 1000 ? 1 : speed >= 500 ? 1.5 : 2.5}
+          onResolve={setRevealed}
+        />
       </Scoreboard>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
         <div className="min-w-0 space-y-6">
-          <MatchLogFeed sim={sim} />
+          <MatchLogFeed sim={shown} />
         </div>
         <div className="space-y-6">
           <TeamInstructions
