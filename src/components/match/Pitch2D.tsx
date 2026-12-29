@@ -18,6 +18,11 @@ interface Dot {
   x: number;
   y: number;
   seed: number;
+  name: string;
+  /** ciclo de corrida usado na visão 3D */
+  step?: number;
+  px?: number;
+  py?: number;
   /** abreviação da função tática, exibida sob o dot */
   roleAbbr: string;
   behavior: RoleBehavior;
@@ -79,6 +84,7 @@ function buildDots(team: MatchTeam, side: "home" | "away"): Dot[] {
         x: bx,
         y: spread,
         seed: Math.random() * Math.PI * 2,
+        name: p.name,
         roleAbbr: role.abbr,
         behavior: role.behavior,
       });
@@ -110,20 +116,84 @@ function buildPlay(eventId: string, side: "home" | "away", outcome: Play["outcom
   const wing = Math.random() < 0.5 ? 0.22 : 0.78;
   const steps: Step[] = [
     // FASE 1 — saída de bola
-    { kind: "pass", tx: ax(side, 0.12), ty: rand(0.35, 0.65), speed: 0.9, dwell: 120, phase: "buildup", side },
-    { kind: "pass", tx: ax(side, 0.26), ty: rand(0.2, 0.8), speed: 1.0, dwell: 110, phase: "buildup", side },
+    {
+      kind: "pass",
+      tx: ax(side, 0.12),
+      ty: rand(0.35, 0.65),
+      speed: 0.9,
+      dwell: 120,
+      phase: "buildup",
+      side,
+    },
+    {
+      kind: "pass",
+      tx: ax(side, 0.26),
+      ty: rand(0.2, 0.8),
+      speed: 1.0,
+      dwell: 110,
+      phase: "buildup",
+      side,
+    },
     // FASE 2 — progressão
-    { kind: "carry", tx: ax(side, 0.45), ty: rand(0.3, 0.7), speed: 0.75, dwell: 100, phase: "progression", side },
-    { kind: "pass", tx: ax(side, 0.62), ty: wing, speed: 1.2, dwell: 90, phase: "progression", side },
-    { kind: "pass", tx: ax(side, 0.78), ty: lerp(wing, 0.5, 0.6), speed: 1.1, dwell: 120, phase: "progression", side },
+    {
+      kind: "carry",
+      tx: ax(side, 0.45),
+      ty: rand(0.3, 0.7),
+      speed: 0.75,
+      dwell: 100,
+      phase: "progression",
+      side,
+    },
+    {
+      kind: "pass",
+      tx: ax(side, 0.62),
+      ty: wing,
+      speed: 1.2,
+      dwell: 90,
+      phase: "progression",
+      side,
+    },
+    {
+      kind: "pass",
+      tx: ax(side, 0.78),
+      ty: lerp(wing, 0.5, 0.6),
+      speed: 1.1,
+      dwell: 120,
+      phase: "progression",
+      side,
+    },
   ];
 
   const goalY = rand(0.36, 0.64);
   if (outcome === "gol") {
-    steps.push({ kind: "shot", tx: ax(side, 0.99), ty: goalY, speed: 2.6, dwell: 900, phase: "climax", side });
-    steps.push({ kind: "reset", tx: 0.5, ty: 0.5, speed: 0.7, dwell: 250, phase: "transition", side });
+    steps.push({
+      kind: "shot",
+      tx: ax(side, 0.99),
+      ty: goalY,
+      speed: 2.6,
+      dwell: 900,
+      phase: "climax",
+      side,
+    });
+    steps.push({
+      kind: "reset",
+      tx: 0.5,
+      ty: 0.5,
+      speed: 0.7,
+      dwell: 250,
+      phase: "transition",
+      side,
+    });
   } else if (outcome === "defesa") {
-    steps.push({ kind: "shot", tx: ax(side, 0.94), ty: goalY, speed: 2.4, dwell: 320, phase: "climax", side });
+    steps.push({
+      kind: "shot",
+      tx: ax(side, 0.94),
+      ty: goalY,
+      speed: 2.4,
+      dwell: 320,
+      phase: "climax",
+      side,
+    });
     steps.push({
       kind: "clear",
       tx: ax(side, 0.45),
@@ -134,7 +204,15 @@ function buildPlay(eventId: string, side: "home" | "away", outcome: Play["outcom
       side: side === "home" ? "away" : "home",
     });
   } else if (outcome === "fora") {
-    steps.push({ kind: "shot", tx: ax(side, 1.02), ty: rand(0.08, 0.92), speed: 2.5, dwell: 350, phase: "climax", side });
+    steps.push({
+      kind: "shot",
+      tx: ax(side, 1.02),
+      ty: rand(0.08, 0.92),
+      speed: 2.5,
+      dwell: 350,
+      phase: "climax",
+      side,
+    });
     steps.push({
       kind: "reset",
       tx: ax(side, 0.06),
@@ -147,9 +225,33 @@ function buildPlay(eventId: string, side: "home" | "away", outcome: Play["outcom
   } else {
     // desarme: o zagueiro rouba no ponto exato e sai o contra-ataque
     const other = side === "home" ? "away" : ("home" as const);
-    steps.push({ kind: "carry", tx: ax(side, 0.82), ty: rand(0.3, 0.7), speed: 1.0, dwell: 250, phase: "climax", side });
-    steps.push({ kind: "pass", tx: ax(other, 0.4), ty: rand(0.2, 0.8), speed: 1.6, dwell: 140, phase: "transition", side: other });
-    steps.push({ kind: "carry", tx: ax(other, 0.6), ty: rand(0.3, 0.7), speed: 1.0, dwell: 200, phase: "transition", side: other });
+    steps.push({
+      kind: "carry",
+      tx: ax(side, 0.82),
+      ty: rand(0.3, 0.7),
+      speed: 1.0,
+      dwell: 250,
+      phase: "climax",
+      side,
+    });
+    steps.push({
+      kind: "pass",
+      tx: ax(other, 0.4),
+      ty: rand(0.2, 0.8),
+      speed: 1.6,
+      dwell: 140,
+      phase: "transition",
+      side: other,
+    });
+    steps.push({
+      kind: "carry",
+      tx: ax(other, 0.6),
+      ty: rand(0.3, 0.7),
+      speed: 1.0,
+      dwell: 200,
+      phase: "transition",
+      side: other,
+    });
   }
 
   return { eventId, side, outcome, steps, idx: 0, arrivedAt: null, celebrateUntil: 0 };
@@ -234,7 +336,8 @@ export function Pitch2D({
   simRef.current = sim;
 
   const starterKey = useMemo(
-    () => [...sim.home.starters, ...sim.away.starters].map((p) => `${p.id}:${p.role ?? ""}`).join("|"),
+    () =>
+      [...sim.home.starters, ...sim.away.starters].map((p) => `${p.id}:${p.role ?? ""}`).join("|"),
     [sim.home.starters, sim.away.starters],
   );
 
@@ -246,6 +349,27 @@ export function Pitch2D({
 
   const ballRef = useRef({ x: 0.5, y: 0.5 });
   const flightRef = useRef({ key: "", total: 0 });
+  const camRef = useRef(0.5);
+  const glRef = useRef<HTMLCanvasElement>(null);
+  const stadiumRef = useRef<ReturnType<typeof import("./stadium3d").createStadium> | null>(null);
+  const [webgl, setWebgl] = useState(false);
+
+  // o Three.js só é baixado na tela de partida; sem WebGL fica o desenho em perspectiva
+  useEffect(() => {
+    let cancelled = false;
+    import("./stadium3d")
+      .then(({ createStadium }) => {
+        if (cancelled || !glRef.current) return;
+        stadiumRef.current = createStadium(glRef.current);
+        setWebgl(true);
+      })
+      .catch(() => setWebgl(false));
+    return () => {
+      cancelled = true;
+      stadiumRef.current?.dispose();
+      stadiumRef.current = null;
+    };
+  }, []);
   const playRef = useRef<Play | null>(null);
   const lastEventRef = useRef<string>("");
   const idleRef = useRef({ tx: 0.5, ty: 0.5, side: "home" as "home" | "away", nextAt: 0 });
@@ -272,10 +396,21 @@ export function Pitch2D({
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const { three, pace, onResolve } = optsRef.current;
-      if (three) drawPitch3D(ctx, w, h);
-      else drawPitch(ctx, w, h);
+      ctx.save();
+      if (three) {
+        // câmera aproximada que acompanha a bola na horizontal
+        const zoom = w < 600 ? 1.45 : 1.25;
+        camRef.current += (clamp(ballRef.current.x, 0, 1) - camRef.current) * 0.04;
+        const half = w / (2 * zoom);
+        const focus = clamp(w / 2 + (camRef.current - 0.5) * w * 0.8, half, w - half);
+        ctx.translate(w / 2 - focus * zoom, -h * (zoom - 1) * 0.55);
+        ctx.scale(zoom, zoom);
+        drawPitch3D(ctx, w, h);
+      } else drawPitch(ctx, w, h);
 
-      const dt = lastFrameRef.current ? Math.min(0.05, (time - lastFrameRef.current) / 1000) : 0.016;
+      const dt = lastFrameRef.current
+        ? Math.min(0.05, (time - lastFrameRef.current) / 1000)
+        : 0.016;
       lastFrameRef.current = time;
 
       // ---- dispara uma nova jogada quando o engine gera um lance ----
@@ -336,7 +471,12 @@ export function Pitch2D({
         }
       } else {
         // ---- fluxo neutro: trocas de passe curtas no meio-campo ----
-        possession = current.ballZone === "away-third" ? "home" : current.ballZone === "home-third" ? "away" : idleRef.current.side;
+        possession =
+          current.ballZone === "away-third"
+            ? "home"
+            : current.ballZone === "home-third"
+              ? "away"
+              : idleRef.current.side;
         if (time >= idleRef.current.nextAt) {
           idleRef.current = {
             side: possession,
@@ -379,7 +519,9 @@ export function Pitch2D({
       let takerId: string | null = null;
       if (last && last.kind === "falta" && last.side !== "neutral") {
         const roles = (last.side === "home" ? current.home : current.away).instructions?.roles;
-        if (roles) takerId = (ball.y < 0.5 ? roles.freeKickLeft : roles.freeKickRight) ?? roles.penalty ?? null;
+        if (roles)
+          takerId =
+            (ball.y < 0.5 ? roles.freeKickLeft : roles.freeKickRight) ?? roles.penalty ?? null;
       }
 
       for (const d of dotsRef.current) {
@@ -487,51 +629,87 @@ export function Pitch2D({
         if (flightRef.current.key !== key) flightRef.current = { key, total: left };
         const done = flightRef.current.total ? clamp(1 - left / flightRef.current.total, 0, 1) : 0;
         const arc = step?.kind === "shot" ? 0.035 : step?.kind === "pass" ? 0.025 : 0;
+        const holder = dotsRef.current.reduce<Dot | null>(
+          (best, d) =>
+            !best ||
+            Math.hypot(d.x - ball.x, d.y - ball.y) < Math.hypot(best.x - ball.x, best.y - ball.y)
+              ? d
+              : best,
+          null,
+        );
+        for (const d of dotsRef.current) {
+          const moved = Math.hypot(d.x - (d.px ?? d.x), d.y - (d.py ?? d.y));
+          d.step = (d.step ?? d.seed) + Math.min(0.35, moved * 90);
+          d.px = d.x;
+          d.py = d.y;
+        }
         const actors = [
           ...dotsRef.current.map((d) => ({
             v: d.y,
             draw: () =>
-              drawPlayer3D(ctx, w, h, d.x, d.y, d.side === "home" ? homeColor : awayColor, d.number, d.group === "GK"),
+              drawPlayer3D(
+                ctx,
+                w,
+                h,
+                d.x,
+                d.y,
+                d.side === "home" ? homeColor : awayColor,
+                d.number,
+                d.group === "GK",
+                Math.sin(d.step ?? 0),
+                d === holder && Math.hypot(d.x - ball.x, d.y - ball.y) < 0.07,
+              ),
           })),
-          { v: ball.y, draw: () => drawBall3D(ctx, w, h, ball.x, ball.y, Math.sin(done * Math.PI) * arc) },
+          {
+            v: ball.y,
+            draw: () => drawBall3D(ctx, w, h, ball.x, ball.y, Math.sin(done * Math.PI) * arc),
+          },
         ];
-        actors.sort((p, q) => p.v - q.v).forEach((actor) => actor.draw());
+        const stadium = stadiumRef.current;
+        if (stadium)
+          stadium.update(
+            dotsRef.current.map((d) => ({ ...d, keeper: d.group === "GK" })),
+            { x: ball.x, y: ball.y, z: Math.sin(done * Math.PI) * arc },
+            { home: homeColor, away: awayColor },
+          );
+        else actors.sort((p, q) => p.v - q.v).forEach((actor) => actor.draw());
       } else {
-      for (const d of dotsRef.current) {
-        const px = d.x * w;
-        const py = d.y * h;
+        for (const d of dotsRef.current) {
+          const px = d.x * w;
+          const py = d.y * h;
+          ctx.beginPath();
+          ctx.arc(px, py, r, 0, Math.PI * 2);
+          ctx.fillStyle = d.side === "home" ? homeColor : awayColor;
+          ctx.fill();
+          ctx.lineWidth = Math.max(1.5, r * 0.22);
+          ctx.strokeStyle = d.group === "GK" ? "#fde047" : "rgba(0,0,0,0.45)";
+          ctx.stroke();
+          ctx.fillStyle = "#ffffff";
+          ctx.font = `600 ${Math.round(r * 1.05)}px ui-sans-serif, system-ui`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(String(d.number), px, py + 0.5);
+
+          ctx.font = `600 ${Math.round(r * 0.72)}px ui-sans-serif, system-ui`;
+          ctx.fillStyle = "rgba(255,255,255,0.85)";
+          ctx.textBaseline = "top";
+          if (showRoles) ctx.fillText(d.roleAbbr, px, py + r * 1.15);
+          ctx.textBaseline = "middle";
+        }
+
+        // bola
+        const bx = clamp(ball.x, 0.01, 0.99) * w;
+        const by = clamp(ball.y, 0.02, 0.98) * h;
         ctx.beginPath();
-        ctx.arc(px, py, r, 0, Math.PI * 2);
-        ctx.fillStyle = d.side === "home" ? homeColor : awayColor;
+        ctx.arc(bx, by, Math.max(3.5, r * 0.42), 0, Math.PI * 2);
+        ctx.fillStyle = "#fefce8";
         ctx.fill();
-        ctx.lineWidth = Math.max(1.5, r * 0.22);
-        ctx.strokeStyle = d.group === "GK" ? "#fde047" : "rgba(0,0,0,0.45)";
+        ctx.strokeStyle = "rgba(0,0,0,0.5)";
+        ctx.lineWidth = 1;
         ctx.stroke();
-        ctx.fillStyle = "#ffffff";
-        ctx.font = `600 ${Math.round(r * 1.05)}px ui-sans-serif, system-ui`;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(String(d.number), px, py + 0.5);
-
-        ctx.font = `600 ${Math.round(r * 0.72)}px ui-sans-serif, system-ui`;
-        ctx.fillStyle = "rgba(255,255,255,0.85)";
-        ctx.textBaseline = "top";
-        if (showRoles) ctx.fillText(d.roleAbbr, px, py + r * 1.15);
-        ctx.textBaseline = "middle";
       }
 
-      // bola
-      const bx = clamp(ball.x, 0.01, 0.99) * w;
-      const by = clamp(ball.y, 0.02, 0.98) * h;
-      ctx.beginPath();
-      ctx.arc(bx, by, Math.max(3.5, r * 0.42), 0, Math.PI * 2);
-      ctx.fillStyle = "#fefce8";
-      ctx.fill();
-      ctx.strokeStyle = "rgba(0,0,0,0.5)";
-      ctx.lineWidth = 1;
-      ctx.stroke();
-
-      }
+      ctx.restore();
 
       raf = requestAnimationFrame(render);
     };
@@ -540,7 +718,9 @@ export function Pitch2D({
     return () => cancelAnimationFrame(raf);
   }, [homeColor, awayColor]);
 
-  const activePhase = playRef.current ? "Chance de gol em desenvolvimento" : "Jogo em construção no meio-campo";
+  const activePhase = playRef.current
+    ? "Chance de gol em desenvolvimento"
+    : "Jogo em construção no meio-campo";
 
   return (
     <div className="space-y-2">
@@ -557,12 +737,19 @@ export function Pitch2D({
           </button>
         ))}
       </div>
-      <canvas
-        ref={canvasRef}
-        role="img"
-        aria-label="Campo com a simulação 2D da partida"
-        className="-mx-4 block w-[calc(100%+2rem)] max-w-none border-y border-border md:mx-auto md:w-full md:max-w-[max(600px,calc((100dvh_-_14rem)*16/9))] md:rounded-xl md:border-x"
-      />
+      <div className="relative">
+        <canvas
+          ref={canvasRef}
+          role="img"
+          aria-label="Campo com a simulação 2D da partida"
+          className="-mx-4 block w-[calc(100%+2rem)] max-w-none border-y border-border md:mx-auto md:w-full md:max-w-[max(600px,calc((100dvh_-_14rem)*16/9))] md:rounded-xl md:border-x"
+        />
+        <canvas
+          ref={glRef}
+          aria-hidden
+          className={`pointer-events-none absolute inset-y-0 -left-4 h-full w-[calc(100%+2rem)] md:left-1/2 md:w-full md:max-w-[max(600px,calc((100dvh_-_14rem)*16/9))] md:-translate-x-1/2 md:rounded-xl ${three && webgl ? "" : "hidden"}`}
+        />
+      </div>
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
         <span className="flex flex-wrap items-center gap-3">
           <LegendDot color={homeColor} label={sim.home.name} />
