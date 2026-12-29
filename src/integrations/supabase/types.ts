@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.5"
+    PostgrestVersion: "14.17"
   }
   public: {
     Tables: {
@@ -19,21 +19,22 @@ export type Database = {
           action: string
           actor_id: string | null
           created_at: string
-          details: Json
+          details: NonNullable<Json>
           id: string
         }
+        ComputedFields: never
         Insert: {
           action: string
           actor_id?: string | null
           created_at?: string
-          details?: Json
+          details?: NonNullable<Json>
           id?: string
         }
         Update: {
           action?: string
           actor_id?: string | null
           created_at?: string
-          details?: Json
+          details?: NonNullable<Json>
           id?: string
         }
         Relationships: []
@@ -43,17 +44,18 @@ export type Database = {
           card_number: number
           created_at: string
           id: string
-          numbers_matrix: Json
+          numbers_matrix: NonNullable<Json>
           participant_name: string
           sale_id: string | null
           status: Database["public"]["Enums"]["card_status"]
           token_uuid: string
         }
+        ComputedFields: never
         Insert: {
           card_number?: number
           created_at?: string
           id?: string
-          numbers_matrix: Json
+          numbers_matrix: NonNullable<Json>
           participant_name: string
           sale_id?: string | null
           status?: Database["public"]["Enums"]["card_status"]
@@ -63,7 +65,7 @@ export type Database = {
           card_number?: number
           created_at?: string
           id?: string
-          numbers_matrix?: Json
+          numbers_matrix?: NonNullable<Json>
           participant_name?: string
           sale_id?: string | null
           status?: Database["public"]["Enums"]["card_status"]
@@ -87,6 +89,7 @@ export type Database = {
           id: string
           round_id: string
         }
+        ComputedFields: never
         Insert: {
           draw_order: number
           drawn_at?: string
@@ -122,6 +125,7 @@ export type Database = {
           sale_id: string
           status: Database["public"]["Enums"]["payment_status"]
         }
+        ComputedFields: never
         Insert: {
           amount: number
           confirmation_type?: Database["public"]["Enums"]["confirmation_type"]
@@ -161,6 +165,7 @@ export type Database = {
           status: Database["public"]["Enums"]["round_status"]
           win_criteria: Database["public"]["Enums"]["win_criteria"]
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           ended_at?: string | null
@@ -189,6 +194,7 @@ export type Database = {
           status: Database["public"]["Enums"]["sale_status"]
           total_amount: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -219,6 +225,7 @@ export type Database = {
           updated_at: string
           win_criteria: Database["public"]["Enums"]["win_criteria"]
         }
+        ComputedFields: never
         Insert: {
           event_name?: string
           id?: string
@@ -246,6 +253,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -268,6 +276,7 @@ export type Database = {
           id: string
           round_id: string
         }
+        ComputedFields: never
         Insert: {
           card_id: string
           drawn_at?: string
@@ -311,7 +320,7 @@ export type Database = {
         }
         Returns: boolean
       }
-      is_admin: { Args: never; Returns: boolean }
+      is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
     }
     Enums: {
       app_role: "admin"
