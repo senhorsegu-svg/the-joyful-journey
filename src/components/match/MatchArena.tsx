@@ -26,8 +26,6 @@ import {
   type TeamInstructions as Instructions,
 } from "@/utils/teamInstructions";
 
-const AWAY_COLOR = "#dc2626";
-
 export interface MatchArenaProps {
   mode: MatchMode;
   stake?: number;
@@ -134,7 +132,6 @@ export function MatchArena({
       return pushSubEvent({ ...prev, home: next }, "home", outName, inName);
     });
 
-  const homeColor = homeIdentity?.primary ?? "#2563eb";
   const badge = useMemo(() => modeBadgeLabel(mode, stake), [mode, stake]);
 
   return (
@@ -155,14 +152,11 @@ export function MatchArena({
         onSkip={skipToEnd}
         onSkipChance={skipToNextChance}
         homeIdentity={homeIdentity}
-        homeColor={homeColor}
-        awayColor={AWAY_COLOR}
-      >
-        <Pitch2D sim={sim} homeColor={homeColor} awayColor={AWAY_COLOR} />
-      </Scoreboard>
+      />
 
       <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
-        <div className="min-w-0 space-y-6">
+        <div className="space-y-6">
+          <Pitch2D sim={sim} homeColor={homeIdentity?.primary ?? "#2563eb"} awayColor="#dc2626" />
           <MatchLogFeed sim={sim} />
         </div>
         <div className="space-y-6">

@@ -155,17 +155,14 @@ function MatchDashboard() {
 
   return (
     <main className="min-h-screen bg-background">
-      <div className="mx-auto max-w-6xl space-y-6 px-4 py-4 md:px-8 md:py-8">
-        <GameNav />
-        {!live ? (
-          <header className="space-y-1">
-            <h1 className="text-2xl font-bold text-foreground">Arena de partidas</h1>
-            <p className="text-sm text-muted-foreground">
-              Mesma jogabilidade nos três modos: radar 2D, funções individuais, substituições e
-              narração ao vivo.
-            </p>
-          </header>
-        ) : null}
+      <GameNav />
+      <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 md:px-8">
+        <header className="space-y-1">
+          <h1 className="text-2xl font-bold text-foreground">Arena de partidas</h1>
+          <p className="text-sm text-muted-foreground">
+            Mesma jogabilidade nos três modos: radar 2D, funções individuais, substituições e narração ao vivo.
+          </p>
+        </header>
 
         {!live ? (
           <>
