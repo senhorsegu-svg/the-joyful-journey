@@ -1,7 +1,9 @@
-import { useRef, useState, type DragEvent } from "react";
+import { useEffect, useRef, useState, type DragEvent } from "react";
 import { toast } from "sonner";
 
 import { ClubBadge } from "@/components/club/ClubBadge";
+import { ClubRecoveryButton } from "@/components/club/ClubRecovery";
+import { compressCrest } from "@/lib/game/crest";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -15,7 +17,7 @@ import {
   validateIdentity,
   type ClubIdentity,
 } from "@/lib/game/identity";
-import { getStorageError, restoreResidualSave, updateClubIdentity } from "@/lib/game/store";
+import { retrySave, updateClubIdentity, useStorageStatus } from "@/lib/game/store";
 
 interface Props {
   identity: ClubIdentity;
@@ -25,12 +27,18 @@ interface Props {
 export function ClubSettingsForm({ identity, onSaved }: Props) {
   const [draft, setDraft] = useState<ClubIdentity>(identity);
   const [dragging, setDragging] = useState(false);
-  const [storageError, setStorageError] = useState<string | null>(null);
+  const [compressing, setCompressing] = useState(false);
+  const storageStatus = useStorageStatus();
   const fileRef = useRef<HTMLInputElement | null>(null);
+  const uploadVersion = useRef(0);
+
+  useEffect(() => {
+    setDraft(identity);
+  }, [identity.name, identity.shortTag, identity.crestImage, identity.crestPreset, identity.primary, identity.secondary]);
 
   const patch = (p: Partial<ClubIdentity>) => setDraft((d) => ({ ...d, ...p }));
 
-  const readFile = (file: File | undefined | null) => {
+  const readFile = async (file: File | undefined | null) => {
     if (!file) return;
     if (!ACCEPTED_CREST_TYPES.includes(file.type)) {
       toast.error("Formato inválido. Use PNG, JPG, SVG ou WebP.");
@@ -40,37 +48,16 @@ export function ClubSettingsForm({ identity, onSaved }: Props) {
       toast.error("Arquivo acima de 2 MB.");
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      const dataUrl = String(reader.result);
-      if (file.type === "image/svg+xml") {
-        patch({ crestImage: dataUrl });
-        return;
-      }
-      // Reduz para 128px e recomprime: evita estourar o armazenamento local
-      const img = new Image();
-      img.onload = () => {
-        const size = 128;
-        const canvas = document.createElement("canvas");
-        canvas.width = size;
-        canvas.height = size;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) {
-          patch({ crestImage: dataUrl });
-          return;
-        }
-        const scale = Math.min(size / img.width, size / img.height);
-        const w = img.width * scale;
-        const h = img.height * scale;
-        ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
-        const webp = canvas.toDataURL("image/webp", 0.8);
-        patch({ crestImage: webp.startsWith("data:image/webp") ? webp : canvas.toDataURL("image/jpeg", 0.8) });
-      };
-      img.onerror = () => patch({ crestImage: dataUrl });
-      img.src = dataUrl;
-    };
-    reader.onerror = () => toast.error("Não foi possível ler o arquivo.");
-    reader.readAsDataURL(file);
+    const version = ++uploadVersion.current;
+    setCompressing(true);
+    try {
+      const crestImage = await compressCrest(file);
+      if (version === uploadVersion.current) patch({ crestImage });
+    } catch {
+      toast.error("Não foi possível comprimir a imagem. O escudo anterior foi mantido.");
+    } finally {
+      if (version === uploadVersion.current) setCompressing(false);
+    }
   };
 
 
@@ -80,7 +67,7 @@ export function ClubSettingsForm({ identity, onSaved }: Props) {
     readFile(e.dataTransfer.files?.[0]);
   };
 
-  const save = () => {
+  const save = async () => {
     const next: ClubIdentity = {
       ...draft,
       name: draft.name.trim(),
@@ -92,7 +79,8 @@ export function ClubSettingsForm({ identity, onSaved }: Props) {
       return;
     }
     updateClubIdentity(next);
-    setStorageError(getStorageError());
+    const result = await retrySave();
+    if (result?.error) { toast.error(result.error); return; }
     toast.success("Identidade do clube atualizada!");
     onSaved?.();
   };
@@ -216,25 +204,12 @@ export function ClubSettingsForm({ identity, onSaved }: Props) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button onClick={save}>Salvar alterações</Button>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              const result = restoreResidualSave();
-              if ("error" in result) {
-                toast.error(result.error);
-                return;
-              }
-              toast.success(`Dados anteriores restaurados (${result.players} atletas).`);
-            }}
-          >
-            Tentar restaurar dados anteriores / backup residual
-          </Button>
+          <Button disabled={compressing || storageStatus.saving} onClick={() => void save()}>{compressing ? "Preparando escudo…" : storageStatus.saving ? "Salvando…" : "Salvar alterações"}</Button>
+          <ClubRecoveryButton />
         </div>
-        {storageError ? (
+        {storageStatus.error ? (
           <p className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">
-            {storageError} Nada foi apagado: seu clube continua carregado nesta sessão.
+            {storageStatus.error}
           </p>
         ) : null}
       </div>

@@ -4,7 +4,7 @@ import type { Transaction } from "@/config/economy";
 
 import { generateClub, generateOpponent, generatePlayer, rollTier } from "./generator";
 import type { ClubIdentity } from "./identity";
-import { readIdbSave, readSyncSave, scanResidual, writeSave } from "./persistence";
+import { chooseInitial, readStorage, writeSave, type RecoveryCandidate } from "./persistence";
 import type { Club, Player } from "./types";
 
 export interface GameSave {
@@ -16,13 +16,9 @@ export interface GameSave {
 
 let state: GameSave | null = null;
 const listeners = new Set<() => void>();
-
-/** Último erro de armazenamento, exibido na interface (nunca reseta o clube). */
-let storageError: string | null = null;
-
-export function getStorageError() {
-  return storageError;
-}
+let initialization: Promise<void> | null = null;
+let revision = 0;
+let storageStatus: { loading: boolean; saving: boolean; error: string | null } = { loading: true, saving: false, error: null };
 
 function notify() {
   listeners.forEach((l) => l());
@@ -37,52 +33,95 @@ function createSave(): GameSave {
   };
 }
 
-function squadCount(save: GameSave | null) {
-  return save?.club.squad.length ?? 0;
-}
-
 function load(): GameSave {
-  if (state) return state;
-  const recovered = readSyncSave<GameSave>();
-  if (recovered) {
-    state = recovered;
-    return state;
-  }
-  state = createSave();
-  persist();
+  if (!state) throw new Error("O clube ainda não foi carregado. Tente restaurar os dados anteriores.");
   return state;
 }
 
-function persist() {
+async function persist() {
   if (!state) return;
-  const { error } = writeSave(state);
-  storageError = error ?? null;
-}
-
-/**
- * Hidrata do IndexedDB (sem limite de cota) quando ele tem um save
- * mais completo que o encontrado no localStorage.
- */
-async function hydrateFromIdb() {
-  const stored = await readIdbSave<GameSave>();
-  if (!stored) return;
-  if (!state || squadCount(stored) > squadCount(state)) {
-    state = stored;
+  const version = ++revision;
+  storageStatus = { ...storageStatus, saving: true };
+  notify();
+  const result = await writeSave(state);
+  if (version === revision) {
+    storageStatus = { ...storageStatus, saving: false, error: result.error };
     notify();
   }
+  return result;
 }
 
-/** Recuperação manual: varre todo o armazenamento por dados anteriores. */
-export function restoreResidualSave(): { ok: true; players: number } | { error: string } {
-  const residual = scanResidual<GameSave>();
-  if (!residual) return { error: "Nenhum backup anterior encontrado neste navegador." };
-  if (squadCount(residual) < squadCount(state)) {
-    return { error: "O backup encontrado tem menos dados que o clube atual." };
+/** Read all sources first: never generate/write a replacement during asynchronous hydration. */
+function initialize() {
+  if (initialization) return initialization;
+  initialization = (async () => {
+    try {
+      const result = await readStorage();
+      const initial = chooseInitial(result);
+      state = initial.save;
+      if (!state && initial.canCreate) state = createSave();
+      storageStatus = {
+        loading: false, saving: false,
+        error: result.errors.length ? result.errors.join(" ") : !state ? "Há dados anteriores ilegíveis. Nenhum clube novo foi criado. Tente restaurar um backup." : null,
+      };
+      notify();
+      // Migrate a usable save or a genuinely first-time club. Legacy keys stay untouched.
+      if (state && !result.errors.length) await persist();
+    } catch {
+      storageStatus = { loading: false, saving: false, error: "Não foi possível carregar o clube. Seus dados não foram substituídos. Tente restaurar um backup." };
+      notify();
+    }
+  })();
+  return initialization;
+}
+
+export async function listRecoverySaves() {
+  const result = await readStorage();
+  if (result.errors.length) {
+    storageStatus = { ...storageStatus, error: result.errors.join(" ") };
+    notify();
   }
-  state = residual;
-  persist();
+  // Keep all distinct historical states, including clubs with fewer players after a sale.
+  const seen = new Set<string>();
+  return result.candidates.filter((candidate) => {
+    const fingerprint = JSON.stringify(candidate.save);
+    if (seen.has(fingerprint)) return false;
+    seen.add(fingerprint);
+    return true;
+  });
+}
+
+/** The UI shows the exact club/roster/balance before explicit confirmation. */
+export async function restoreRecoverySave(candidate: RecoveryCandidate) {
+  await initialize();
+  if (state) {
+    const backup = await persist();
+    if (backup?.error) return { error: "Não foi possível preservar o clube atual antes da restauração. Tente salvar novamente." };
+  }
+  state = candidate.save;
   notify();
-  return { ok: true, players: squadCount(residual) };
+  const result = await persist();
+  return result?.error ? { error: result.error } : { ok: true as const, players: candidate.save.club.squad.length };
+}
+
+export async function retrySave() {
+  if (state) return persist();
+  initialization = null;
+  storageStatus = { ...storageStatus, loading: true };
+  notify();
+  await initialize();
+}
+
+export function useStorageStatus() {
+  const [snapshot, setSnapshot] = useState(storageStatus);
+  useEffect(() => {
+    const listener = () => setSnapshot(storageStatus);
+    listeners.add(listener);
+    listener();
+    void initialize();
+    return () => { listeners.delete(listener); };
+  }, []);
+  return snapshot;
 }
 
 export function getSave(): GameSave {
@@ -90,14 +129,20 @@ export function getSave(): GameSave {
 }
 
 export function setSave(updater: (save: GameSave) => GameSave) {
+  if (!state) {
+    storageStatus = { ...storageStatus, error: "O clube não está disponível. Restaure os dados antes de continuar." };
+    notify();
+    return;
+  }
   state = updater(load());
-  persist();
+  void persist();
   notify();
 }
 
 export function resetSave() {
+  if (!state || typeof window === "undefined" || !window.confirm("Criar um clube novo? O clube atual será preservado no histórico de backups.")) return;
   state = createSave();
-  persist();
+  void persist();
   notify();
 }
 
@@ -106,10 +151,10 @@ export function useGame(): [GameSave | null, typeof setSave] {
   const [snapshot, setSnapshot] = useState<GameSave | null>(null);
 
   useEffect(() => {
-    setSnapshot(getSave());
-    const listener = () => setSnapshot({ ...getSave() });
+    const listener = () => setSnapshot(state ? { ...state } : null);
     listeners.add(listener);
-    void hydrateFromIdb();
+    listener();
+    void initialize();
     return () => {
       listeners.delete(listener);
     };

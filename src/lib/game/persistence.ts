@@ -1,193 +1,89 @@
-import { get as idbGet, set as idbSet } from "idb-keyval";
+import { entries, getMany, setMany } from "idb-keyval";
+import { isDict, isPreviousClub, recoverFragments, sanitizeSave } from "./recovery";
+import type { GameSave } from "./store";
 
-/** Chave principal do save. */
 export const SAVE_KEY = "football-nft-save-v1";
-/** Espelho de segurança gravado a cada alteração confirmada. */
 export const MIRROR_KEY = "club_backup_state";
-/** Chave dentro do IndexedDB. */
-const IDB_KEY = "football-nft-save";
-/** Chaves antigas/legadas que podem conter dados do clube. */
-const LEGACY_KEYS = [
-  SAVE_KEY,
-  MIRROR_KEY,
-  `${SAVE_KEY}:backup`,
-  "football-nft-save",
-  "football-save",
-  "club-save",
-];
+export const IDB_KEY = "football-nft-save";
+const HISTORY_KEY = "club_save_history";
+const LEGACY_KEYS = [SAVE_KEY, MIRROR_KEY, `${SAVE_KEY}:backup`, "football-nft-save", "football-save", "club-save"];
+interface Envelope { state: GameSave; savedAt: number }
+export interface RecoveryCandidate { id: string; source: string; save: GameSave; savedAt: number }
+export interface StorageRead { current: GameSave | null; candidates: RecoveryCandidate[]; evidence: boolean; errors: string[] }
+const relevant = (key: string, raw: string) => LEGACY_KEYS.includes(key) || /club|football|backup|clube|save/i.test(key) && /squad|coins|mach[aã]o|identity/i.test(raw) || /"squad"\s*:|mach[aã]o da gama/i.test(raw);
 
-type Dict = Record<string, unknown>;
-
-function isDict(v: unknown): v is Dict {
-  return typeof v === "object" && v !== null;
+function candidatesFrom(value: unknown, source: string): RecoveryCandidate[] {
+  const timestamp = isDict(value) && typeof value.savedAt === "number" ? value.savedAt : 0;
+  return recoverFragments(value).map((save, index) => ({ id: `${source}:${index}`, source, save, savedAt: timestamp }));
 }
 
-/** Um clube reconhecível: tem nome e um elenco em array. */
-function looksLikeClub(v: unknown): v is Dict {
-  return isDict(v) && typeof v["name"] === "string" && Array.isArray(v["squad"]);
-}
-
-export function looksLikeSave(v: unknown): boolean {
-  return isDict(v) && looksLikeClub(v["club"]);
-}
-
-/** Busca em profundidade o primeiro objeto que pareça um clube. */
-function findClub(v: unknown, depth = 0): Dict | null {
-  if (depth > 6 || !isDict(v)) return null;
-  if (looksLikeClub(v)) return v;
-  for (const value of Object.values(v)) {
-    const found = findClub(value, depth + 1);
-    if (found) return found;
-  }
-  return null;
-}
-
-/** Corta lixo depois do último `}` — resgata JSON truncado. */
-function tolerantParse(raw: string): unknown {
+/** IndexedDB is authoritative. Reading every legacy source never writes or deletes it. */
+export async function readStorage(): Promise<StorageRead> {
+  const result: StorageRead = { current: null, candidates: [], evidence: false, errors: [] };
   try {
-    return JSON.parse(raw);
-  } catch {
-    const end = raw.lastIndexOf("}");
-    if (end <= 0) return null;
-    try {
-      return JSON.parse(raw.slice(0, end + 1));
-    } catch {
-      return null;
+    const all = await entries();
+    for (const [key, value] of all) {
+      const source = `IndexedDB · ${String(key)}`;
+      const items = Array.isArray(value) ? value.flatMap((v, i) => candidatesFrom(v, `${source} · ${i}`)) : candidatesFrom(value, source);
+      if (items.length || [IDB_KEY, MIRROR_KEY, HISTORY_KEY].includes(String(key))) result.evidence = true;
+      result.candidates.push(...items);
+      if (key === IDB_KEY) result.current = sanitizeSave(value);
     }
-  }
-}
-
-/**
- * Reconstrói um save a partir de qualquer payload: aceita saves completos,
- * fragmentos e texto corrompido. Descarta apenas o que estiver ilegível
- * (por exemplo o escudo em dataURL quebrado).
- */
-export function sanitizeSave<T>(raw: unknown): T | null {
-  const parsed = typeof raw === "string" ? tolerantParse(raw) : raw;
-  if (!isDict(parsed)) return null;
-
-  const club = findClub(parsed);
-  if (!club) return null;
-
-  const identity = isDict(club["identity"]) ? { ...club["identity"] } : undefined;
-  if (identity && typeof identity["crestImage"] !== "string") identity["crestImage"] = null;
-
-  const source = looksLikeSave(parsed) ? (parsed as Dict) : {};
-  const record = isDict(source["record"]) ? (source["record"] as Dict) : {};
-
-  return {
-    ...source,
-    club: {
-      ...club,
-      ...(identity ? { identity } : {}),
-      coins: typeof club["coins"] === "number" ? club["coins"] : 0,
-      stadiumLevel: typeof club["stadiumLevel"] === "number" ? club["stadiumLevel"] : 1,
-      squad: (club["squad"] as unknown[]).filter(isDict),
-    },
-    record: {
-      wins: typeof record["wins"] === "number" ? record["wins"] : 0,
-      draws: typeof record["draws"] === "number" ? record["draws"] : 0,
-      losses: typeof record["losses"] === "number" ? record["losses"] : 0,
-    },
-    log: Array.isArray(source["log"]) ? (source["log"] as string[]) : [],
-  } as T;
-}
-
-function candidateStrings(): string[] {
-  if (typeof window === "undefined") return [];
-  const out: string[] = [];
-  for (const store of [window.localStorage, window.sessionStorage]) {
-    try {
-      for (const key of LEGACY_KEYS) {
-        const raw = store.getItem(key);
-        if (raw) out.push(raw);
-      }
-      for (let i = 0; i < store.length; i += 1) {
-        const key = store.key(i);
-        if (!key) continue;
-        const raw = store.getItem(key);
-        if (raw && /"squad"\s*:/.test(raw)) out.push(raw);
-      }
-    } catch {
-      /* armazenamento bloqueado */
-    }
-  }
-  return out;
-}
-
-function squadSize(save: unknown): number {
-  const club = isDict(save) ? save["club"] : null;
-  return isDict(club) && Array.isArray(club["squad"]) ? club["squad"].length : 0;
-}
-
-/**
- * Varredura de emergência: procura em localStorage, sessionStorage e chaves
- * legadas/backup o melhor fragmento de clube disponível.
- */
-export function scanResidual<T>(): T | null {
-  let best: T | null = null;
-  for (const raw of candidateStrings()) {
-    const candidate = sanitizeSave<T>(raw);
-    if (candidate && squadSize(candidate) >= squadSize(best)) best = candidate;
-  }
-  return best;
-}
-
-/** Leitura sincrônica: save principal → espelho → varredura residual. */
-export function readSyncSave<T>(): T | null {
-  if (typeof window === "undefined") return null;
-  for (const key of [SAVE_KEY, MIRROR_KEY, `${SAVE_KEY}:backup`]) {
-    try {
-      const raw = window.localStorage.getItem(key);
-      const parsed = raw ? sanitizeSave<T>(raw) : null;
-      if (parsed) return parsed;
-    } catch {
-      /* tenta próxima chave */
-    }
-  }
-  return scanResidual<T>();
-}
-
-/** Leitura do IndexedDB (sem cota apertada). */
-export async function readIdbSave<T>(): Promise<T | null> {
-  if (typeof window === "undefined") return null;
-  try {
-    return sanitizeSave<T>(await idbGet(IDB_KEY));
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Grava o save no IndexedDB e mantém espelhos no localStorage.
- * Nunca lança: retorna o motivo da falha para a interface avisar.
- */
-export function writeSave(save: unknown): { error?: string } {
-  if (typeof window === "undefined") return {};
-  let error: string | undefined;
-
-  void idbSet(IDB_KEY, save).catch(() => {
-    /* IndexedDB indisponível: os espelhos abaixo seguem valendo */
-  });
-
-  const payload = JSON.stringify(save);
-  const slim = () => {
-    const clone = JSON.parse(payload) as Dict;
-    const club = clone["club"];
-    if (isDict(club) && isDict(club["identity"])) (club["identity"] as Dict)["crestImage"] = null;
-    return JSON.stringify(clone);
-  };
-
-  for (const key of [SAVE_KEY, MIRROR_KEY]) {
-    try {
-      window.localStorage.setItem(key, payload);
-    } catch {
+  } catch { result.errors.push("Não foi possível ler o armazenamento principal."); }
+  if (typeof window !== "undefined") {
+    for (const kind of ["localStorage", "sessionStorage"] as const) {
       try {
-        window.localStorage.setItem(key, slim());
-      } catch {
-        error = "Não foi possível gravar o backup local. Seus dados seguem nesta sessão.";
-      }
+        const storage = window[kind]; // Access itself can throw a SecurityError.
+        for (let i = 0; i < storage.length; i += 1) {
+          const key = storage.key(i);
+          if (!key || /auth|token|supabase/i.test(key)) continue;
+          const raw = storage.getItem(key);
+          if (!raw || !relevant(key, raw)) continue;
+          result.evidence = true;
+          const items = candidatesFrom(raw, `${kind} · ${key}`);
+          result.candidates.push(...items);
+          if (!result.current && kind === "localStorage" && key === SAVE_KEY) result.current = items[0]?.save ?? null;
+        }
+      } catch { result.errors.push(`Não foi possível ler ${kind === "localStorage" ? "o backup local" : "os dados desta sessão"}.`); }
     }
   }
-  return error ? { error } : {};
+  result.candidates.sort((a, b) => Number(isPreviousClub(b.save)) - Number(isPreviousClub(a.save)) || b.savedAt - a.savedAt || b.save.club.squad.length - a.save.club.squad.length);
+  return result;
+}
+
+/** A corrupt or inaccessible store is never treated as a fresh installation. */
+export function chooseInitial(result: StorageRead): { save: GameSave | null; canCreate: boolean } {
+  return { save: result.current ?? result.candidates[0]?.save ?? null, canCreate: !result.evidence && result.errors.length === 0 };
+}
+
+let queue: Promise<unknown> = Promise.resolve();
+/** Atomic primary/mirror/history transaction; sequential snapshots cannot overtake each other. */
+export function writeSave(save: GameSave): Promise<{ error: string | null }> {
+  let snapshot: GameSave;
+  try { snapshot = JSON.parse(JSON.stringify(save)) as GameSave; }
+  catch { return Promise.resolve({ error: "Não foi possível preparar os dados para salvar. O clube foi mantido em memória." }); }
+  const work = async () => {
+    const errors: string[] = [];
+    const envelope: Envelope = { state: snapshot, savedAt: Date.now() };
+    try {
+      const [previous, storedHistory] = await getMany([IDB_KEY, HISTORY_KEY]);
+      const history = Array.isArray(storedHistory) ? storedHistory : [];
+      const previousSave = sanitizeSave(previous);
+      const previousEntry = previousSave ? { state: previousSave, savedAt: isDict(previous) && typeof previous.savedAt === "number" ? previous.savedAt : 0 } : null;
+      await setMany([[IDB_KEY, envelope], [MIRROR_KEY, envelope], [HISTORY_KEY, [...(previousEntry ? [previousEntry] : []), ...history].slice(0, 12)]]);
+    } catch { errors.push("Não foi possível salvar no armazenamento principal. O clube permanece em memória."); }
+    if (typeof window !== "undefined") {
+      try { window.localStorage.setItem(MIRROR_KEY, JSON.stringify(envelope)); }
+      catch {
+        try {
+          const slim = { ...envelope, state: { ...snapshot, club: { ...snapshot.club, identity: snapshot.club.identity ? { ...snapshot.club.identity, crestImage: null } : undefined } } };
+          window.localStorage.setItem(MIRROR_KEY, JSON.stringify(slim));
+        } catch { errors.push("O espelho de segurança local não pôde ser gravado."); }
+      }
+    }
+    return { error: errors.length ? `${errors.join(" ")} Não feche esta página até tentar salvar novamente.` : null };
+  };
+  const next = queue.then(work, work);
+  queue = next;
+  return next;
 }
