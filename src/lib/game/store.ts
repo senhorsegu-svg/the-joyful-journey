@@ -110,6 +110,7 @@ export async function retrySave() {
   storageStatus = { ...storageStatus, loading: true };
   notify();
   await initialize();
+  return undefined;
 }
 
 export function useStorageStatus() {
