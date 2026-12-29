@@ -3,6 +3,17 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { GameNav } from "@/components/game/GameNav";
 import { TIER_STYLE } from "@/components/game/PlayerCard";
 import { Badge } from "@/components/ui/badge";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -14,7 +25,8 @@ export const Route = createFileRoute("/jogador/$id")({
       { title: "Ficha do Atleta — Football NFT" },
       {
         name: "description",
-        content: "Atributos detalhados, raridade, desgaste e valor de mercado do atleta tokenizado.",
+        content:
+          "Atributos detalhados, raridade, desgaste e valor de mercado do atleta tokenizado.",
       },
       { property: "og:title", content: "Ficha do Atleta — Football NFT" },
       {
@@ -135,16 +147,33 @@ function PlayerPage() {
               <p className="text-sm text-muted-foreground">
                 Valor de mercado: {player.value.toLocaleString("pt-BR")} moedas
               </p>
-              <Button
-                variant="outline"
-                className="w-full"
-                onClick={() => {
-                  sellPlayer(player.id);
-                  void navigate({ to: "/elenco" });
-                }}
-              >
-                Vender por {fee.toLocaleString("pt-BR")} (taxa 5% queimada)
-              </Button>
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button variant="outline" className="w-full">
+                    Vender por {fee.toLocaleString("pt-BR")} moedas
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Vender {player.name}?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      Você recebe {fee.toLocaleString("pt-BR")} moedas (taxa de 5%). A venda não
+                      pode ser desfeita.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Manter atleta</AlertDialogCancel>
+                    <AlertDialogAction
+                      onClick={() => {
+                        sellPlayer(player.id);
+                        void navigate({ to: "/elenco" });
+                      }}
+                    >
+                      Vender atleta
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
             </CardContent>
           </Card>
         </div>
