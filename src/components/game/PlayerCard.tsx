@@ -7,15 +7,15 @@ import { useGame } from "@/lib/game/store";
 import type { Player } from "@/lib/game/types";
 
 export const TIER_STYLE: Record<Player["tier"], string> = {
-  base: "bg-muted text-muted-foreground",
-  medio: "bg-secondary text-secondary-foreground",
-  craque: "bg-primary text-primary-foreground",
+  base: "bg-bronze text-background",
+  medio: "bg-silver text-background",
+  craque: "bg-gold text-gold-foreground",
 };
 
 const TIER_FRAME: Record<Player["tier"], string> = {
-  base: "border-border",
-  medio: "border-secondary",
-  craque: "border-primary shadow-[0_0_24px_-8px_hsl(var(--primary))]",
+  base: "border-bronze",
+  medio: "border-silver",
+  craque: "border-gold shadow-[0_0_28px_-8px_var(--gold)]",
 };
 
 export function PlayerCard({ player }: { player: Player }) {
@@ -26,34 +26,41 @@ export function PlayerCard({ player }: { player: Player }) {
     <Link
       to="/jogador/$id"
       params={{ id: player.id }}
-      className={`block rounded-xl border-2 bg-card p-4 transition-transform hover:-translate-y-1 ${TIER_FRAME[player.tier]}`}
+      className={`block overflow-hidden rounded-xl border-2 bg-card transition-transform hover:-translate-y-1 motion-reduce:transform-none ${TIER_FRAME[player.tier]}`}
     >
       <div
-        className="mb-3 h-1.5 w-full rounded-full"
+        className="h-2 w-full"
         style={
           identity
-            ? { background: `linear-gradient(90deg, ${identity.primary}, ${identity.secondary})` }
+            ? {
+                background: `linear-gradient(90deg, ${identity.primary} 50%, ${identity.secondary} 50%)`,
+              }
             : undefined
         }
       />
-      <div className="flex items-start justify-between">
-        <div>
-          <p className="text-xs uppercase tracking-widest text-muted-foreground">{player.position}</p>
-          <p className="text-base font-semibold leading-tight text-foreground">{player.name}</p>
+      <div className="p-4">
+        <div className="flex items-start gap-3">
+          <div className="text-center font-display font-bold leading-none">
+            <span className="block text-5xl tabular-nums text-foreground">{player.overall}</span>
+            <span className="text-lg text-muted-foreground">{player.position}</span>
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="font-display text-2xl font-bold leading-tight text-foreground">
+              {player.name}
+            </p>
+            <div className="mt-1 flex items-center gap-2">
+              <Badge className={TIER_STYLE[player.tier]}>{player.tier}</Badge>
+              <span className="text-xs text-muted-foreground">{player.age} anos</span>
+            </div>
+          </div>
         </div>
-        <span className="text-2xl font-bold text-foreground">{player.overall}</span>
-      </div>
-      <div className="mt-3 flex items-center gap-2">
-        <Badge className={TIER_STYLE[player.tier]}>{player.tier}</Badge>
-        <span className="text-xs text-muted-foreground">{player.age} anos</span>
-        <span className="ml-auto text-xs font-medium text-foreground">
+        <Progress value={player.stamina} className="mt-4" />
+        <div className="mt-2 flex justify-between text-xs text-muted-foreground">
+          <span>Forma {player.stamina}%</span>
+          <span>Desgaste {player.wear}%</span>
+        </div>
+        <p className="mt-3 text-right text-sm font-semibold text-gold">
           {player.value.toLocaleString("pt-BR")} moedas
-        </span>
-      </div>
-      <div className="mt-3 space-y-1">
-        <Progress value={player.stamina} />
-        <p className="text-[10px] text-muted-foreground">
-          forma {player.stamina}% · desgaste {player.wear}% · token #{player.id.slice(0, 6)}
         </p>
       </div>
     </Link>

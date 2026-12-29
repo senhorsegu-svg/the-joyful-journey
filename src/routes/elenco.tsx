@@ -10,13 +10,13 @@ import type { Position, Tier } from "@/lib/game/types";
 export const Route = createFileRoute("/elenco")({
   head: () => ({
     meta: [
-      { title: "Vitrine de Atletas — Football NFT" },
+      { title: "Elenco — The Joyful Journey" },
       {
         name: "description",
         content:
           "Explore a vitrine de atletas tokenizados do seu clube: raridade, atributos, forma física e valor de mercado.",
       },
-      { property: "og:title", content: "Vitrine de Atletas — Football NFT" },
+      { property: "og:title", content: "Elenco — The Joyful Journey" },
       {
         property: "og:description",
         content: "Coleção de atletas gerados proceduralmente com raridade base, médio e craque.",
@@ -51,9 +51,9 @@ function VitrinePage() {
 
         <header className="mb-6">
           <p className="text-xs uppercase tracking-[0.3em] text-muted-foreground">Coleção</p>
-          <h1 className="text-3xl font-bold text-foreground md:text-4xl">Vitrine de atletas</h1>
+          <h1 className="text-3xl font-bold text-foreground md:text-4xl">Elenco</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {squad.length} tokens · valor total {totalValue.toLocaleString("pt-BR")} moedas
+            {squad.length} atletas · valor total {totalValue.toLocaleString("pt-BR")} moedas
           </p>
         </header>
 
