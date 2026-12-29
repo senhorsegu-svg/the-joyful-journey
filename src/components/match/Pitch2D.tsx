@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef } from "react";
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { MatchPlayer, MatchSim, MatchTeam } from "@/utils/matchEngine";
 import { getRole, type RoleBehavior } from "@/utils/playerRoles";
 import { pitchShape } from "@/utils/teamInstructions";
@@ -250,8 +249,9 @@ export function Pitch2D({
       if (!ctx) return;
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       const rect = canvas.getBoundingClientRect();
-      const w = Math.max(320, rect.width);
-      const h = w * (9 / 16);
+      const w = rect.width;
+      // no celular o campo fica mais alto (3:2) para os jogadores não se amontoarem
+      const h = w * (w < 600 ? 2 / 3 : 9 / 16);
       if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
         canvas.width = Math.round(w * dpr);
         canvas.height = Math.round(h * dpr);
@@ -461,6 +461,7 @@ export function Pitch2D({
 
       // ---- desenho dos dots ----
       const r = Math.max(7, w * 0.014);
+      const showRoles = w >= 600;
       for (const d of dotsRef.current) {
         const px = d.x * w;
         const py = d.y * h;
@@ -480,7 +481,7 @@ export function Pitch2D({
         ctx.font = `600 ${Math.round(r * 0.72)}px ui-sans-serif, system-ui`;
         ctx.fillStyle = "rgba(255,255,255,0.85)";
         ctx.textBaseline = "top";
-        ctx.fillText(d.roleAbbr, px, py + r * 1.15);
+        if (showRoles) ctx.fillText(d.roleAbbr, px, py + r * 1.15);
         ctx.textBaseline = "middle";
       }
 
@@ -505,26 +506,26 @@ export function Pitch2D({
   const activePhase = playRef.current ? "Chance de gol em desenvolvimento" : "Jogo em construção no meio-campo";
 
   return (
-    <Card>
-      <CardHeader className="pb-2">
-        <CardTitle className="text-base">Simulação 2D</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        <canvas ref={canvasRef} className="w-full rounded-lg border border-border" />
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-          <span className="flex items-center gap-3">
-            <LegendDot color={homeColor} label={sim.home.name} />
-            <LegendDot color={awayColor} label={sim.away.name} />
-            <LegendDot color="#fde047" label="Goleiros" ring />
-          </span>
-          <span className="tabular-nums">
-            Posse {sim.possession.home}% · {sim.possession.away}% · Finalizações {sim.shots.home}-
-            {sim.shots.away}
-          </span>
-        </div>
-        <p className="text-xs text-muted-foreground">{activePhase}</p>
-      </CardContent>
-    </Card>
+    <div className="space-y-2">
+      <canvas
+        ref={canvasRef}
+        role="img"
+        aria-label="Campo com a simulação 2D da partida"
+        className="-mx-4 block w-[calc(100%+2rem)] max-w-none border-y border-border md:mx-auto md:w-full md:max-w-[max(600px,calc((100dvh_-_14rem)*16/9))] md:rounded-xl md:border-x"
+      />
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+        <span className="flex flex-wrap items-center gap-3">
+          <LegendDot color={homeColor} label={sim.home.name} />
+          <LegendDot color={awayColor} label={sim.away.name} />
+          <LegendDot color="#fde047" label="Goleiros" ring />
+        </span>
+        <span className="tabular-nums">
+          Posse {sim.possession.home}% · {sim.possession.away}% · Finalizações {sim.shots.home}-
+          {sim.shots.away}
+        </span>
+      </div>
+      <p className="text-xs text-muted-foreground">{activePhase}</p>
+    </div>
   );
 }
 
