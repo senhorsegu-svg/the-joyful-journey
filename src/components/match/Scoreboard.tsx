@@ -1,6 +1,6 @@
-import { Badge } from "@/components/ui/badge";
+import type { ReactNode } from "react";
+
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { ClubBadge } from "@/components/club/ClubBadge";
 import type { ClubIdentity } from "@/lib/game/identity";
@@ -22,6 +22,10 @@ interface Props {
   onSkipChance?: () => void;
   homeIdentity?: ClubIdentity | null | undefined;
   awayIdentity?: ClubIdentity | null | undefined;
+  homeColor: string;
+  awayColor: string;
+  /** Campo exibido entre o placar e os controles. */
+  children?: ReactNode;
 }
 
 export function Scoreboard({
@@ -34,36 +38,54 @@ export function Scoreboard({
   onSkipChance,
   homeIdentity,
   awayIdentity,
+  homeColor,
+  awayColor,
+  children,
 }: Props) {
+  const homeName = homeIdentity?.name ?? sim.home.name;
+  const awayName = awayIdentity?.name ?? sim.away.name;
+  const clock = sim.finished ? "FIM" : `${String(sim.minute).padStart(2, "0")}'`;
+
   return (
-    <Card>
-      <CardContent className="space-y-4 pt-6">
-        <div className="flex items-center justify-between gap-4">
+    <section aria-label="Transmissão da partida" className="space-y-2">
+      <div className="overflow-hidden rounded-xl border border-border bg-card font-display">
+        <div className="grid grid-cols-[1fr_auto_1fr] items-stretch">
           <TeamSide
-            badge={sim.home.badge}
-            name={homeIdentity?.name ?? sim.home.name}
+            tag={homeIdentity?.shortTag || sim.home.badge}
+            name={homeName}
+            color={homeColor}
             identity={homeIdentity}
             align="right"
           />
-          <div className="text-center">
-            <p className="text-4xl font-bold tabular-nums text-foreground">
-              {sim.score.home} - {sim.score.away}
-            </p>
-            <Badge variant={sim.finished ? "secondary" : "outline"} className="tabular-nums">
-              {sim.finished ? "Encerrado" : `${String(sim.minute).padStart(2, "0")}'`}
-            </Badge>
-          </div>
+          <p
+            className="flex items-center gap-2 bg-foreground px-3 text-4xl font-bold tabular-nums text-background md:px-5 md:text-5xl"
+            aria-label={`${homeName} ${sim.score.home}, ${awayName} ${sim.score.away}`}
+          >
+            <span>{sim.score.home}</span>
+            <span className="text-2xl opacity-40">-</span>
+            <span>{sim.score.away}</span>
+          </p>
           <TeamSide
-            badge={sim.away.badge}
-            name={awayIdentity?.name ?? sim.away.name}
+            tag={awayIdentity?.shortTag || sim.away.badge}
+            name={awayName}
+            color={awayColor}
             identity={awayIdentity}
             align="left"
           />
         </div>
+        <div className="flex items-center gap-3 px-3 py-1">
+          <span className="w-10 text-lg font-bold tabular-nums text-gold">{clock}</span>
+          <Progress
+            value={(sim.minute / 90) * 100}
+            className="h-1 flex-1"
+            aria-label="Tempo de jogo"
+          />
+        </div>
+      </div>
 
-        <Progress value={(sim.minute / 90) * 100} />
+      {children}
 
-        <div className="flex flex-wrap items-center justify-center gap-2">
+      <div className="flex flex-wrap items-center justify-center gap-2">
           <Button onClick={onToggle} disabled={sim.finished}>
             {running ? "Pausar" : sim.minute === 0 ? "Iniciar" : "Continuar"}
           </Button>
@@ -85,35 +107,35 @@ export function Scoreboard({
           <Button size="sm" variant="outline" onClick={onSkip} disabled={sim.finished}>
             Pular para o fim
           </Button>
-        </div>
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   );
 }
 
 function TeamSide({
-  badge,
+  tag,
   name,
+  color,
   identity,
   align,
 }: {
-  badge: string;
+  tag: string;
   name: string;
+  color: string;
   identity?: ClubIdentity | null | undefined;
   align: "left" | "right";
 }) {
+  const right = align === "right";
   return (
     <div
-      className={`flex flex-1 items-center gap-3 ${align === "right" ? "flex-row-reverse text-right" : "text-left"}`}
+      className={`flex min-w-0 items-center gap-2 border-b-4 px-2 py-2 md:gap-3 md:px-4 ${right ? "flex-row-reverse text-right" : "text-left"}`}
+      style={{ borderBottomColor: color }}
     >
-      {identity ? (
-        <ClubBadge identity={identity} size={40} className="rounded-md" />
-      ) : (
-        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-secondary text-xs font-bold text-secondary-foreground">
-          {badge}
-        </span>
-      )}
-      <p className="text-base font-semibold text-foreground md:text-lg">{name}</p>
+      {identity ? <ClubBadge identity={identity} size={32} className="shrink-0 rounded" /> : null}
+      <p className="min-w-0 truncate text-2xl font-bold md:text-3xl">
+        <span className="md:hidden">{tag}</span>
+        <span className="hidden md:inline">{name}</span>
+      </p>
     </div>
   );
 }
