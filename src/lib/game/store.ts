@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 
 import type { Transaction } from "@/config/economy";
 
-import { generateClub, generateOpponent, generatePlayer, rollTier } from "./generator";
+import { missingPlayers, generateClub, generateOpponent, generatePlayer, rollTier } from "./generator";
 import type { ClubIdentity } from "./identity";
 import { chooseInitial, readStorage, writeSave, type RecoveryCandidate } from "./persistence";
 import type { Club, Player } from "./types";
@@ -22,6 +22,19 @@ let storageStatus: { loading: boolean; saving: boolean; error: string | null } =
 
 function notify() {
   listeners.forEach((l) => l());
+}
+
+function topUpSquad(save: GameSave): GameSave {
+  const key = `fnft:squad-topup:${save.club.id}`;
+  try {
+    if (window.localStorage.getItem(key)) return save;
+    window.localStorage.setItem(key, "1");
+  } catch {
+    return save;
+  }
+  const added = missingPlayers(save.club.squad);
+  if (!added.length) return save;
+  return { ...save, club: { ...save.club, squad: [...save.club.squad, ...added] } };
 }
 
 function createSave(): GameSave {
@@ -61,6 +74,8 @@ function initialize() {
       const initial = chooseInitial(result);
       state = initial.save;
       if (!state && initial.canCreate) state = createSave();
+      // completa uma única vez elencos antigos sem o mínimo por posição
+      if (state && !result.errors.length) state = topUpSquad(state);
       storageStatus = {
         loading: false, saving: false,
         error: result.errors.length ? result.errors.join(" ") : !state ? "Há dados anteriores ilegíveis. Nenhum clube novo foi criado. Tente restaurar um backup." : null,

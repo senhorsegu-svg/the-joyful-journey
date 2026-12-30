@@ -195,7 +195,11 @@ export function generateBestTactics(
   for (const slot of formation.slots) {
     let bestIdx = -1;
     let best = -Infinity;
+    // gol é só de goleiro, e goleiro não joga na linha (salvo se não houver outra opção)
+    const wantsKeeper = slot.group === "GK";
+    const hasRightKind = pool.some((p) => (p.group === "GK") === wantsKeeper);
     pool.forEach((p, i) => {
+      if (hasRightKind && (p.group === "GK") !== wantsKeeper) return;
       const score = slotScore(p, M(p), slot.group, mode, healthy(p));
       if (score > best) {
         best = score;

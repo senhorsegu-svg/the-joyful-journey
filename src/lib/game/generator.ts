@@ -66,11 +66,23 @@ export function generatePlayer(position?: Position, tier?: Tier): Player {
 }
 
 const SQUAD_SHAPE: Position[] = [
-  "GOL","GOL","ZAG","ZAG","ZAG","LAT","LAT","LAT","MEI","MEI","MEI","MEI","ATA","ATA","ATA","ATA",
+  // cobre qualquer formação (até 3 ZAG, 2 LAT, 5 MEI e 3 ATA) com 1 reserva por posição
+  "GOL","GOL","ZAG","ZAG","ZAG","ZAG","LAT","LAT","LAT","MEI","MEI","MEI","MEI","MEI","MEI","ATA","ATA","ATA","ATA",
 ];
 
 export function generateSquad(): Player[] {
   return SQUAD_SHAPE.map((p) => generatePlayer(p));
+}
+
+/** Jovens da base que faltam para o elenco atingir o mínimo de cada posição. */
+export function missingPlayers(squad: Player[]): Player[] {
+  const have: Partial<Record<Position, number>> = {};
+  for (const p of squad) have[p.position] = (have[p.position] ?? 0) + 1;
+  return SQUAD_SHAPE.filter((position) => {
+    const left = have[position] ?? 0;
+    have[position] = left - 1;
+    return left <= 0;
+  }).map((position) => generatePlayer(position, "base"));
 }
 
 export function generateClub(name?: string): Club {
