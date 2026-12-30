@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { getIdentity } from "@/lib/game/identity";
 import { useGame } from "@/lib/game/store";
+import { potentialLabel, salePrice } from "@/lib/game/youth";
 import type { Player } from "@/lib/game/types";
 
 export const TIER_STYLE: Record<Player["tier"], string> = {
@@ -48,9 +49,12 @@ export function PlayerCard({ player }: { player: Player }) {
             <p className="font-display text-2xl font-bold leading-tight text-foreground">
               {player.name}
             </p>
-            <div className="mt-1 flex items-center gap-2">
+            <div className="mt-1 flex flex-wrap items-center gap-2">
               <Badge className={TIER_STYLE[player.tier]}>{player.tier}</Badge>
               <span className="text-xs text-muted-foreground">{player.age} anos</span>
+              <span className="text-xs font-semibold tabular-nums text-foreground">
+                Potencial {potentialLabel(player)}
+              </span>
             </div>
           </div>
         </div>
@@ -60,7 +64,7 @@ export function PlayerCard({ player }: { player: Player }) {
           <span>Desgaste {player.wear}%</span>
         </div>
         <p className="mt-3 text-right text-sm font-semibold text-gold">
-          {player.value.toLocaleString("pt-BR")} moedas
+          Venda: {salePrice(player).toLocaleString("pt-BR")} moedas
         </p>
       </div>
     </Link>

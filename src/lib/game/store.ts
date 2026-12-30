@@ -1,3 +1,4 @@
+import { openYouthPack, PACK_COST, salePrice, TRAIN_COST, trainSquad } from "./youth";
 import { useEffect, useState } from "react";
 
 import type { Transaction } from "@/config/economy";
@@ -12,6 +13,8 @@ export interface GameSave {
   opponent: Club;
   record: { wins: number; draws: number; losses: number };
   log: string[];
+  /** treinos já feitos; cada partida oficial libera um */
+  trainingsUsed?: number;
 }
 
 let state: GameSave | null = null;
@@ -194,11 +197,43 @@ export function scoutPlayer(): { player: Player; cost: number } | { error: strin
   return { player, cost: SCOUT_COST };
 }
 
+export function buyYouthPack(): { players: Player[] } | { error: string } {
+  const save = load();
+  if (save.club.coins < PACK_COST) return { error: "Moedas insuficientes." };
+  const players = openYouthPack();
+  setSave((s) => ({
+    ...s,
+    club: { ...s.club, coins: s.club.coins - PACK_COST, squad: [...s.club.squad, ...players] },
+    log: [`Pacote da base: ${players.map((p) => p.name).join(", ")}.`, ...s.log].slice(0, 30),
+  }));
+  return { players };
+}
+
+export function trainingsAvailable(save: GameSave) {
+  const { wins, draws, losses } = save.record;
+  return Math.max(0, wins + draws + losses - (save.trainingsUsed ?? 0));
+}
+
+export function trainYouth(): { report: string[] } | { error: string } {
+  const save = load();
+  if (!trainingsAvailable(save)) return { error: "Jogue uma partida oficial para liberar um treino." };
+  if (save.club.coins < TRAIN_COST) return { error: "Moedas insuficientes." };
+  const { squad, report } = trainSquad(save.club.squad);
+  if (!report.length) return { error: "Nenhum jovem com espaço para evoluir." };
+  setSave((s) => ({
+    ...s,
+    trainingsUsed: (s.trainingsUsed ?? 0) + 1,
+    club: { ...s.club, coins: s.club.coins - TRAIN_COST, squad },
+    log: [`Treino: ${report.join(", ")}.`, ...s.log].slice(0, 30),
+  }));
+  return { report };
+}
+
 export function sellPlayer(id: string) {
   setSave((s) => {
     const player = s.club.squad.find((p) => p.id === id);
-    if (!player) return s;
-    const fee = Math.round(player.value * 0.95); // 5% de taxa queimada
+    if (!player || s.club.squad.length <= 11) return s;
+    const fee = salePrice(player);
     return {
       ...s,
       club: {
@@ -206,7 +241,7 @@ export function sellPlayer(id: string) {
         coins: s.club.coins + fee,
         squad: s.club.squad.filter((p) => p.id !== id),
       },
-      log: [`${player.name} vendido por ${fee} moedas (taxa 5% queimada).`, ...s.log].slice(0, 30),
+      log: [`${player.name} vendido por ${fee} moedas.`, ...s.log].slice(0, 30),
     };
   });
 }

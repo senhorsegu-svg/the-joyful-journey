@@ -20,6 +20,8 @@ export interface Player {
   wear: number; // desgaste acumulado 0-100
   salary: number;
   value: number;
+  /** faixa de potencial exibida e teto real */
+  potential?: { min: number; max: number; real: number };
 }
 
 export type Posture = "retranca" | "equilibrio" | "ofensivo" | "contra-ataque" | "pressao-alta";

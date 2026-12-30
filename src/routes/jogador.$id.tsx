@@ -1,3 +1,4 @@
+import { potentialLabel, salePrice } from "@/lib/game/youth";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 
 import { GameNav } from "@/components/game/GameNav";
@@ -80,7 +81,7 @@ function PlayerPage() {
     );
   }
 
-  const fee = Math.round(player.value * 0.95);
+  const fee = salePrice(player);
 
   return (
     <main className="min-h-screen bg-background px-4 py-8 md:px-8">
@@ -145,7 +146,7 @@ function PlayerPage() {
                 Salário semanal: {player.salary.toLocaleString("pt-BR")} moedas
               </p>
               <p className="text-sm text-muted-foreground">
-                Valor de mercado: {player.value.toLocaleString("pt-BR")} moedas
+                Venda: {salePrice(player).toLocaleString("pt-BR")} moedas · Potencial {potentialLabel(player)}
               </p>
               <AlertDialog>
                 <AlertDialogTrigger asChild>
@@ -157,7 +158,7 @@ function PlayerPage() {
                   <AlertDialogHeader>
                     <AlertDialogTitle>Vender {player.name}?</AlertDialogTitle>
                     <AlertDialogDescription>
-                      Você recebe {fee.toLocaleString("pt-BR")} moedas (taxa de 5%). A venda não
+                      Você recebe {fee.toLocaleString("pt-BR")} moedas. A venda não
                       pode ser desfeita.
                     </AlertDialogDescription>
                   </AlertDialogHeader>
