@@ -13,6 +13,9 @@ export interface Actor {
   name: string;
   side: "home" | "away";
   keeper: boolean;
+  kick?: boolean;
+  /** -1..1: goleiro se atirando para um dos lados */
+  dive?: number;
   x: number;
   y: number;
 }
@@ -401,7 +404,14 @@ export function createStadium(canvas: HTMLCanvasElement) {
         );
         body.root.rotation.x = Math.min(0.16, moved * 1.2);
         body.arms.forEach((arm, i) => (arm.rotation.x = (i ? 1 : -1) * swing * 0.8));
-        body.root.position.set(x, 0, z);
+        if (a.kick && body.legs[1] && body.knees[1]) {
+          body.legs[1].rotation.x = -1.2;
+          body.knees[1].rotation.x = 0.3;
+        }
+        const dive = a.dive ?? 0;
+        if (dive) body.root.rotation.y = Math.atan2(bx - x, 0);
+        body.root.rotation.z = dive * 1.35 * (x > 0 ? 1 : -1);
+        body.root.position.set(x, Math.abs(dive) * 0.5, z + dive * 2.2);
         body.px = x;
         body.pz = z;
         const d = Math.hypot(x - bx, z - bz);
@@ -443,6 +453,10 @@ export function createStadium(canvas: HTMLCanvasElement) {
       const far = w / h < 1.6 ? 1.12 : 1;
       camera.position.set(focus * 0.6 - 10, 27 * far, 70 * far);
       camera.lookAt(focus * 0.85, 0, -3);
+      // zoom de transmissão: aproxima quando a bola chega perto de uma área
+      const fov = 21 - Math.min(1, Math.max(0, (Math.abs(bx) - 18) / 18)) * 4;
+      camera.fov += (fov - camera.fov) * 0.05;
+      camera.updateProjectionMatrix();
       renderer.render(scene, camera);
     },
     dispose() {

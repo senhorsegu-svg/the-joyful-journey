@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import type { EventPlay } from "@/utils/matchEngine";
 import { drawBall3D, drawPitch3D, drawPlayer3D } from "./view3d";
 import { lastChance } from "./lastChance";
 
@@ -18,6 +19,8 @@ interface Dot {
   x: number;
   y: number;
   seed: number;
+  vx?: number;
+  vy?: number;
   name: string;
   /** ciclo de corrida usado na visão 3D */
   step?: number;
@@ -42,9 +45,12 @@ interface Step {
   phase: "buildup" | "progression" | "climax" | "transition";
   /** lado que tem a posse durante o passo */
   side: "home" | "away";
+  /** jogador que corre para receber (ou que finaliza) neste passo */
+  actor?: string | undefined;
 }
 
 interface Play {
+  defenderId?: string | undefined;
   eventId: string;
   side: "home" | "away";
   outcome: "gol" | "defesa" | "desarme" | "fora";
@@ -112,65 +118,42 @@ function ax(side: "home" | "away", advance: number) {
  * Monta a sequência de fases da jogada: saída de bola -> progressão -> desfecho.
  * O desfecho depende do resultado calculado pelo match engine.
  */
-function buildPlay(eventId: string, side: "home" | "away", outcome: Play["outcome"]): Play {
-  const wing = Math.random() < 0.5 ? 0.22 : 0.78;
-  const steps: Step[] = [
-    // FASE 1 — saída de bola
-    {
+function buildPlay(
+  eventId: string,
+  side: "home" | "away",
+  outcome: Play["outcome"],
+  move?: EventPlay,
+): Play {
+  const chain = move?.chain ?? [];
+  // o mandante ataca para a direita: a esquerda dele é o alto do campo
+  const flip = (v: number) => (side === "home" ? v : 1 - v);
+  const wing =
+    move?.channel === "centro" ? undefined : flip(move?.channel === "esquerda" ? 0.12 : 0.88);
+  const last = chain.length - 1;
+  const steps: Step[] = chain.map((actor, i) => {
+    const t = last ? i / last : 1;
+    const from = move?.long ? 0.18 : 0.24;
+    const receivesWide = wing !== undefined && i === last - 1;
+    return {
       kind: "pass",
-      tx: ax(side, 0.12),
-      ty: rand(0.35, 0.65),
-      speed: 0.9,
-      dwell: 120,
-      phase: "buildup",
+      tx: ax(side, i === last ? 0.84 : receivesWide ? 0.76 : lerp(from, 0.68, t)),
+      ty: receivesWide ? wing : i === last ? rand(0.4, 0.6) : rand(0.3, 0.7),
+      speed: move?.long && i === last ? 0.75 : 0.55,
+      dwell: 260,
+      phase: i === 0 ? "buildup" : i === last ? "progression" : "progression",
       side,
-    },
-    {
-      kind: "pass",
-      tx: ax(side, 0.26),
-      ty: rand(0.2, 0.8),
-      speed: 1.0,
-      dwell: 110,
-      phase: "buildup",
-      side,
-    },
-    // FASE 2 — progressão
-    {
-      kind: "carry",
-      tx: ax(side, 0.45),
-      ty: rand(0.3, 0.7),
-      speed: 0.75,
-      dwell: 100,
-      phase: "progression",
-      side,
-    },
-    {
-      kind: "pass",
-      tx: ax(side, 0.62),
-      ty: wing,
-      speed: 1.2,
-      dwell: 90,
-      phase: "progression",
-      side,
-    },
-    {
-      kind: "pass",
-      tx: ax(side, 0.78),
-      ty: lerp(wing, 0.5, 0.6),
-      speed: 1.1,
-      dwell: 120,
-      phase: "progression",
-      side,
-    },
-  ];
+      actor,
+    };
+  });
 
   const goalY = rand(0.36, 0.64);
   if (outcome === "gol") {
     steps.push({
       kind: "shot",
+      actor: chain[last],
       tx: ax(side, 0.99),
       ty: goalY,
-      speed: 2.6,
+      speed: 1.3,
       dwell: 900,
       phase: "climax",
       side,
@@ -189,7 +172,7 @@ function buildPlay(eventId: string, side: "home" | "away", outcome: Play["outcom
       kind: "shot",
       tx: ax(side, 0.94),
       ty: goalY,
-      speed: 2.4,
+      speed: 1.2,
       dwell: 320,
       phase: "climax",
       side,
@@ -208,7 +191,7 @@ function buildPlay(eventId: string, side: "home" | "away", outcome: Play["outcom
       kind: "shot",
       tx: ax(side, 1.02),
       ty: rand(0.08, 0.92),
-      speed: 2.5,
+      speed: 1.2,
       dwell: 350,
       phase: "climax",
       side,
@@ -254,7 +237,16 @@ function buildPlay(eventId: string, side: "home" | "away", outcome: Play["outcom
     });
   }
 
-  return { eventId, side, outcome, steps, idx: 0, arrivedAt: null, celebrateUntil: 0 };
+  return {
+    eventId,
+    side,
+    outcome,
+    defenderId: move?.defenderId,
+    steps,
+    idx: 0,
+    arrivedAt: null,
+    celebrateUntil: 0,
+  };
 }
 
 function drawPitch(ctx: CanvasRenderingContext2D, w: number, h: number) {
@@ -426,7 +418,7 @@ export function Pitch2D({
                 : Math.random() < 0.6
                   ? "desarme"
                   : "fora";
-          playRef.current = buildPlay(last.id, last.side, outcome);
+          playRef.current = buildPlay(last.id, last.side, outcome, last.play);
         }
       }
 
@@ -611,11 +603,35 @@ export function Pitch2D({
 
         tx += Math.sin(time / 900 + d.seed) * 0.005;
         ty += Math.cos(time / 780 + d.seed) * 0.007;
+        // o lance do motor manda: quem recebe corre para o ponto, o zagueiro escolhido fecha
+        const step = play?.steps[play.idx];
+        const isActor = !!step && d.id === step.actor && d.side === step.side;
+        if (isActor) {
+          tx = step.kind === "shot" ? d.x : step.tx;
+          ty = step.kind === "shot" ? d.y : step.ty;
+        }
+        const marking =
+          !!play && d.id === play.defenderId && d.side !== play.side && phase !== "buildup";
+        if (marking) {
+          tx = ball.x + dir * -0.025;
+          ty = ball.y;
+        }
         tx = clamp(tx, 0.03, 0.97);
         ty = clamp(ty, 0.05, 0.95);
-        const ease = current.finished ? 0.03 : phase === "climax" ? 0.12 : 0.07;
-        d.x = lerp(d.x, tx, ease);
-        d.y = lerp(d.y, ty, ease);
+        // corrida com aceleração e velocidade máxima; o cansaço pesa
+        const player = (d.side === "home" ? current.home : current.away).starters.find(
+          (p) => p.id === d.id,
+        );
+        const top =
+          (isActor ? 0.34 : marking ? 0.26 : 0.17) *
+          (0.55 + 0.45 * ((player?.stamina ?? 100) / 100));
+        const gap = Math.hypot(tx - d.x, ty - d.y);
+        const want = gap > 0.004 ? Math.min(top, gap * 2.5) / gap : 0;
+        const grip = Math.min(1, dt * pace * (isActor ? 6 : 3.5));
+        d.vx = lerp(d.vx ?? 0, (tx - d.x) * want, grip);
+        d.vy = lerp(d.vy ?? 0, (ty - d.y) * want, grip);
+        d.x += d.vx * dt * pace;
+        d.y += d.vy * dt * pace;
       }
 
       // ---- desenho dos dots ----
@@ -668,7 +684,18 @@ export function Pitch2D({
         const stadium = stadiumRef.current;
         if (stadium)
           stadium.update(
-            dotsRef.current.map((d) => ({ ...d, keeper: d.group === "GK" })),
+            dotsRef.current.map((d) => {
+              const shot = step?.kind === "shot" ? step : undefined;
+              return {
+                ...d,
+                keeper: d.group === "GK",
+                kick: !!step && d === holder && left > 0.02,
+                dive:
+                  shot && d.group === "GK" && d.side !== shot.side
+                    ? Math.sign(shot.ty - d.y) * done
+                    : 0,
+              };
+            }),
             { x: ball.x, y: ball.y, z: Math.sin(done * Math.PI) * arc },
             { home: homeColor, away: awayColor },
           );

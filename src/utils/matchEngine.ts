@@ -64,7 +64,17 @@ export interface MatchTeam {
 
 export type MatchEventKind = "gol" | "defesa" | "falta" | "substituicao" | "info";
 
+/** Como o lance foi construído: a animação encena exatamente isto. */
+export interface EventPlay {
+  /** ids dos jogadores na ordem dos passes; o último finaliza */
+  chain: string[];
+  channel: "esquerda" | "centro" | "direita";
+  long: boolean;
+  defenderId?: string | undefined;
+}
+
 export interface LiveEvent {
+  play?: EventPlay;
   id: string;
   minute: number;
   side: "home" | "away" | "neutral";
@@ -111,7 +121,7 @@ function counterBonus(mine: MatchPosture, theirs: MatchPosture) {
 // ---------------- calibragem, formação e mando ----------------
 
 /** Chance base de uma chegada virar gol; calibrada para cerca de 2,7 gols por jogo. */
-const GOAL_BASE = 0.135;
+const GOAL_BASE = 0.153;
 const HOME_CHANCE = 1.05;
 const HOME_POWER = 2;
 /** Volume de chances criadas e cedidas por postura: atacar mais também expõe mais. */
@@ -135,6 +145,43 @@ export function formationEffects(team: MatchTeam) {
   };
 }
 
+// ---------------- construção da jogada ----------------
+
+/** Sorteio em que quem tem o atributo melhor é escolhido com mais frequência. */
+function weighted(pool: MatchPlayer[], score: (p: MatchPlayer) => number) {
+  const weights = pool.map((p) => Math.max(1, score(p) - 35) ** 2);
+  let roll = Math.random() * weights.reduce((n, w) => n + w, 0);
+  return pool[weights.findIndex((w) => (roll -= w) <= 0)] ?? pool[0]!;
+}
+
+function buildMove(atk: MatchTeam, def: MatchTeam, finisher: MatchPlayer) {
+  const long = atk.posture === "contra-ataque" || atk.posture === "retranca";
+  const width = atk.instructions?.general.width ?? "normal";
+  const wide = Math.random() < (width === "largo" ? 0.85 : width === "estreito" ? 0.2 : 0.55);
+  const channel: EventPlay["channel"] = !wide
+    ? "centro"
+    : Math.random() < 0.5
+      ? "esquerda"
+      : "direita";
+  const passers: MatchPlayer[] = [];
+  for (const group of long ? (["DEF"] as const) : (["DEF", "MID", "MID"] as const)) {
+    const pool = atk.starters.filter(
+      (p) => p.group === group && p !== finisher && !passers.includes(p),
+    );
+    if (pool.length) passers.push(weighted(pool, (p) => p.passing));
+  }
+  const backs = def.starters.filter((p) => p.group === "DEF");
+  return {
+    passing: passers.reduce((n, p) => n + p.passing, 0) / Math.max(1, passers.length),
+    play: {
+      chain: [...passers, finisher].map((p) => p.id),
+      channel,
+      long,
+      defenderId: backs.length ? weighted(backs, (p) => p.defending).id : undefined,
+    } satisfies EventPlay,
+  };
+}
+
 // ---------------- stamina / debuff ----------------
 
 /** Abaixo de 50 de stamina, performance cai proporcionalmente (até -20%). */
@@ -153,7 +200,11 @@ function attr(p: MatchPlayer, key: "finishing" | "passing" | "defending") {
   return eff(p[key] * roleMod(p.group, p.role, key), p.stamina);
 }
 
-function avgBy(team: MatchTeam, groups: MatchPositionGroup[], key: "finishing" | "passing" | "defending") {
+function avgBy(
+  team: MatchTeam,
+  groups: MatchPositionGroup[],
+  key: "finishing" | "passing" | "defending",
+) {
   const pool = team.starters.filter((p) => groups.includes(p.group));
   if (pool.length === 0) return 45;
   return pool.reduce((sum, p) => sum + attr(p, key), 0) / pool.length;
@@ -213,7 +264,12 @@ const BUILDUP: Record<MatchPosture, string> = {
 };
 
 let seq = 0;
-function evt(minute: number, side: LiveEvent["side"], kind: MatchEventKind, text: string): LiveEvent {
+function evt(
+  minute: number,
+  side: LiveEvent["side"],
+  kind: MatchEventKind,
+  text: string,
+): LiveEvent {
   seq += 1;
   return { id: `${minute}-${kind}-${seq}`, minute, side, kind, text };
 }
@@ -343,9 +399,16 @@ export function simulateMinute(sim: MatchSim): MatchSim {
         Math.floor(Math.random() * Math.min(3, finisherPool.length))
       ] ?? atkTeam.starters[0]!;
 
+    const { passing, play } = buildMove(atkTeam, defTeam, finisher);
+
     const attackPower =
-      (attr(finisher, "finishing") + POSTURE[atkTeam.posture].atk * POSTURE_WEIGHT + atkFx.atk + counter + synergy.power) *
+      (attr(finisher, "finishing") +
+        POSTURE[atkTeam.posture].atk * POSTURE_WEIGHT +
+        atkFx.atk +
+        counter +
+        synergy.power) *
         atkFx.conversion +
+      (passing - 65) * 0.15 +
       (key === "home" ? HOME_POWER : 0) +
       rng(1, 25);
 
@@ -365,12 +428,20 @@ export function simulateMinute(sim: MatchSim): MatchSim {
     next.ballZone = key === "home" ? "away-third" : "home-third";
 
     // a diferença de força muda a probabilidade, sem tornar o gol certo
-    const goalChance = Math.min(0.4, Math.max(0.02, GOAL_BASE * Math.exp((attackPower - defensePower) / 35)));
+    const goalChance = Math.min(
+      0.4,
+      Math.max(0.02, GOAL_BASE * Math.exp((attackPower - defensePower) / 35)),
+    );
     const roll = Math.random();
     if (roll < goalChance) {
       next.score[key] += 1;
       events.push(
-        evt(minute, key, "gol", `${buildup}! ${finisher.name} solta o ${move}... GOL do ${atkTeam.name}!`),
+        evt(
+          minute,
+          key,
+          "gol",
+          `${buildup}! ${finisher.name} solta o ${move}... GOL do ${atkTeam.name}!`,
+        ),
       );
     } else if (roll < goalChance + 0.35) {
       events.push(
@@ -395,8 +466,15 @@ export function simulateMinute(sim: MatchSim): MatchSim {
         ),
       );
     }
+    // anexa a construção ao lance e conta quem tocou na bola
+    const made = events[events.length - 1]!;
+    made.play = play;
+    const names = play.chain
+      .map((id) => atkTeam.starters.find((p) => p.id === id)?.name)
+      .filter(Boolean);
+    const lane = play.channel === "centro" ? "pelo meio" : `pela ${play.channel}`;
+    made.text = `${names.slice(0, -1).join(" → ")} ${lane}. ${made.text}`;
   }
-
 
   if (minute === 45) events.push(evt(minute, "neutral", "info", "Fim do primeiro tempo."));
   if (minute >= 90) {
@@ -408,7 +486,12 @@ export function simulateMinute(sim: MatchSim): MatchSim {
   return next;
 }
 
-export function pushSubEvent(sim: MatchSim, side: "home" | "away", outName: string, inName: string): MatchSim {
+export function pushSubEvent(
+  sim: MatchSim,
+  side: "home" | "away",
+  outName: string,
+  inName: string,
+): MatchSim {
   return {
     ...sim,
     events: [
