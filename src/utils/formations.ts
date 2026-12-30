@@ -171,7 +171,23 @@ const LINE_INDEX: Record<MatchPositionGroup, number> = { GK: 0, DEF: 1, MID: 2, 
 
 export type FitLevel = "ok" | "adaptado" | "ruim";
 
-export function positionFit(slot: MatchPositionGroup, player: MatchPositionGroup): FitLevel {
+/** Posição do elenco que ocupa naturalmente cada vaga. */
+export function tagPosition(tag: string) {
+  if (tag === "GOL" || tag === "ZAG") return tag;
+  if (tag === "LD" || tag === "LE" || tag === "ALA") return "LAT";
+  return tag === "ATA" || tag === "PD" || tag === "PE" ? "ATA" : "MEI";
+}
+
+export function positionFit(
+  slot: MatchPositionGroup,
+  player: MatchPositionGroup,
+  tag?: string,
+  position?: string,
+): FitLevel {
+  if (tag && position) {
+    if (tagPosition(tag) === position) return "ok";
+    if (slot === player) return "adaptado";
+  }
   if (slot === player) return "ok";
   if (slot === "GK" || player === "GK") return "ruim";
   return Math.abs(LINE_INDEX[slot] - LINE_INDEX[player]) === 1 ? "adaptado" : "ruim";

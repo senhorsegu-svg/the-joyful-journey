@@ -7,7 +7,7 @@
  */
 
 import { playerOverall } from "./clubTactics";
-import { getFormation, positionFit, type FormationId } from "./formations";
+import { getFormation, tagPosition, positionFit, type FormationId } from "./formations";
 import type { MatchPlayer, MatchPositionGroup } from "./matchEngine";
 import { buildProfile, type ContractMap } from "./playerProfile";
 import { DEFAULT_ROLE, type PlayerRoleId } from "./playerRoles";
@@ -200,6 +200,9 @@ export function generateBestTactics(
     const hasRightKind = pool.some((p) => (p.group === "GK") === wantsKeeper);
     pool.forEach((p, i) => {
       if (hasRightKind && (p.group === "GK") !== wantsKeeper) return;
+      // primeiro quem é da posição; só improvisa se não sobrar ninguém
+      const natural = tagPosition(slot.tag);
+      if (pool.some((q) => q.position === natural) && p.position !== natural) return;
       const score = slotScore(p, M(p), slot.group, mode, healthy(p));
       if (score > best) {
         best = score;

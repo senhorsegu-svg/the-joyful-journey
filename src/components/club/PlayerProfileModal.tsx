@@ -95,7 +95,7 @@ export function PlayerProfileModal({
                   {profile.tier}
                 </Badge>
                 <Badge variant="secondary" className="text-[10px]">
-                  {positionLabel(player.group)}
+                  {player.position ?? positionLabel(player.group)}
                   {profile.secondary.length ? ` · ${profile.secondary.join(" / ")}` : ""}
                 </Badge>
                 <Badge variant={isStarter ? "default" : "outline"} className="text-[10px]">

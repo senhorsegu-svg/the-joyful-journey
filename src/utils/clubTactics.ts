@@ -4,13 +4,13 @@
  */
 
 import type { Player } from "@/lib/game/types";
-import { DEFAULT_FORMATION, getFormation, type FormationId } from "./formations";
+import { DEFAULT_FORMATION, getFormation, tagPosition, type FormationId } from "./formations";
 import type { MatchPlayer, MatchPosture, MatchTeam } from "./matchEngine";
 import type { PlayerRoleId } from "./playerRoles";
 import { DEFAULT_INSTRUCTIONS, loadInstructions, type TeamInstructions } from "./teamInstructions";
 
 const SQUAD_KEY = "fnft:club-squad:v1";
-const SETUP_KEY = "fnft:club-tactic:v1";
+const SETUP_KEY = "fnft:club-tactic:v2"; // v2: escalação refeita respeitando posições
 
 export interface ClubTacticSetup {
   formation: FormationId;
@@ -55,6 +55,7 @@ export function loadSquad(players: Player[]): MatchPlayer[] {
       stamina: p.stamina,
       overall: p.overall,
       age: p.age,
+      position: p.position,
       role: roles.get(p.id),
     }));
 }
@@ -73,7 +74,8 @@ export function defaultSetup(squad: MatchPlayer[]): ClubTacticSetup {
   const pool = [...squad];
   const starters: string[] = [];
   for (const slot of formation.slots) {
-    const idx = pool.findIndex((p) => p.group === slot.group);
+    const exact = pool.findIndex((p) => p.position === tagPosition(slot.tag));
+    const idx = exact >= 0 ? exact : pool.findIndex((p) => p.group === slot.group);
     const pick = idx >= 0 ? pool.splice(idx, 1)[0] : pool.shift();
     starters.push(pick ? pick.id : "");
   }

@@ -88,7 +88,7 @@ export function SquadTable({ squad, starterIds, contracts, onProfile, onCompare,
                     {starters.has(p.id) ? "TIT" : "RES"}
                   </Badge>
                 </TableCell>
-                <TableCell className="text-xs text-muted-foreground">{positionLabel(p.group)}</TableCell>
+                <TableCell className="text-xs text-muted-foreground">{p.position ?? positionLabel(p.group)}</TableCell>
                 <TableCell className="whitespace-nowrap text-xs font-medium text-foreground">
                   #{shirtNumber(squad, p.id)} {p.name}
                 </TableCell>

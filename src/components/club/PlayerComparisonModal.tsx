@@ -47,7 +47,7 @@ export function PlayerComparisonModal({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Comparar jogadores · {positionLabel(player.group)}</DialogTitle>
+          <DialogTitle>Comparar jogadores · {player.position ?? positionLabel(player.group)}</DialogTitle>
           <DialogDescription>
             Compare atributos, contrato e condição entre jogadores da mesma posição.
           </DialogDescription>

@@ -37,6 +37,8 @@ export interface MatchPlayer {
   /** força exibida na aba Elenco */
   overall?: number | undefined;
   age?: number | undefined;
+  /** posição de origem (GOL, ZAG, LAT, MEI, ATA) */
+  position?: string | undefined;
   /** Função tática individual (estilo FM). */
   role?: PlayerRoleId | undefined;
   /** Liderança / experiência (capitão). */

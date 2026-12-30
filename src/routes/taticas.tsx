@@ -26,7 +26,7 @@ import {
   shirtNumber,
   type ClubTacticSetup,
 } from "@/utils/clubTactics";
-import { FORMATIONS, getFormation, positionFit, type FormationId } from "@/utils/formations";
+import { FORMATIONS, getFormation, positionFit, tagPosition, type FormationId } from "@/utils/formations";
 import type { MatchPlayer } from "@/utils/matchEngine";
 import type { PlayerRoleId } from "@/utils/playerRoles";
 import {
@@ -106,7 +106,8 @@ function TacticsHub() {
     const ordered: string[] = [];
     // reencaixa os mesmos 11 nas novas vagas, priorizando quem joga na linha
     for (const slot of next.slots) {
-      const idx = pool.findIndex((p) => p.group === slot.group);
+      const exact = pool.findIndex((p) => p.position === tagPosition(slot.tag));
+      const idx = exact >= 0 ? exact : pool.findIndex((p) => p.group === slot.group);
       const pick = idx >= 0 ? pool.splice(idx, 1)[0] : undefined;
       ordered.push(pick ? pick.id : "");
     }
@@ -242,7 +243,7 @@ function TacticsHub() {
   };
 
   const outOfPosition = starters.filter(
-    (p, i) => formation.slots[i] && positionFit(formation.slots[i]!.group, p.group) !== "ok",
+    (p, i) => formation.slots[i] && positionFit(formation.slots[i]!.group, p.group, formation.slots[i]!.tag, p.position) !== "ok",
   ).length;
 
   if (!setup) {
@@ -365,7 +366,7 @@ function TacticsHub() {
                   <CardContent className="space-y-3">
                     {starters.map((p, i) => {
                       const slot = formation.slots[i];
-                      const fit = slot ? positionFit(slot.group, p.group) : "ok";
+                      const fit = slot ? positionFit(slot.group, p.group, slot.tag, p.position) : "ok";
                       return (
                         <div
                           key={p.id}
@@ -376,7 +377,7 @@ function TacticsHub() {
                               #{shirtNumber(squad, p.id)} {p.name}
                             </p>
                             <p className="text-[11px] text-muted-foreground">
-                              Vaga {slot?.tag ?? "—"} · natural {p.group} · OVR {playerOverall(p)}
+                              Vaga {slot?.tag ?? "—"} · natural {p.position ?? p.group} · OVR {playerOverall(p)}
                               {fit !== "ok" ? (
                                 <span className={fit === "ruim" ? "text-destructive" : "text-amber-500"}>
                                   {" "}

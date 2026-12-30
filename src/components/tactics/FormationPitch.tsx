@@ -137,7 +137,7 @@ function PlayerToken({
   onDropToken: (from: number) => void;
   index: number;
 }) {
-  const fit = positionFit(slot.group, player.group);
+  const fit = positionFit(slot.group, player.group, slot.tag, player.position);
   const role = getRole(player.group, player.role);
   const overall = Math.round(playerOverall(player) * FIT_PENALTY[fit]);
 
@@ -246,7 +246,7 @@ function SubstituteDialog({
                     #{shirtNumber(squad, p.id)} {p.name}
                   </p>
                   <p className="text-[11px] text-muted-foreground">
-                    {p.group} · {getRole(p.group, p.role).label}
+                    {p.position ?? p.group} · {getRole(p.group, p.role).label}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -305,7 +305,7 @@ export function BenchPanel({
             </Badge>
           </div>
           <p className="mt-0.5 text-[11px] text-muted-foreground">
-            {p.group} · {getRole(p.group, p.role).abbr} · OVR {playerOverall(p)}
+            {p.position ?? p.group} · {getRole(p.group, p.role).abbr} · OVR {playerOverall(p)}
           </p>
           <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted">
             <div className="h-full rounded-full bg-emerald-500" style={{ width: `${Math.round(p.stamina)}%` }} />
