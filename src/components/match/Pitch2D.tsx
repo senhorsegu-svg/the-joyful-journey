@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { EventPlay } from "@/utils/matchEngine";
 import { drawBall3D, drawPitch3D, drawPlayer3D } from "./view3d";
+import type { Anim, CameraView } from "./stadium3d";
 import { lastChance } from "./lastChance";
 
 import type { MatchPlayer, MatchSim, MatchTeam } from "@/utils/matchEngine";
@@ -321,6 +322,11 @@ export function Pitch2D({
   onResolve?: (eventId: string) => void;
 }) {
   const [three, setThree] = useState(true);
+  const [camera, setCamera] = useState<CameraView>("diagonal");
+  const [zoom, setZoom] = useState(1.2);
+  const celebrateRef = useRef({ side: "", until: 0 });
+  const bounceRef = useRef({ key: "", at: 0 });
+  useEffect(() => stadiumRef.current?.setCamera(camera, zoom));
   const optsRef = useRef({ three, pace, onResolve });
   optsRef.current = { three, pace, onResolve };
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -343,7 +349,9 @@ export function Pitch2D({
   const flightRef = useRef({ key: "", total: 0 });
   const camRef = useRef(0.5);
   const glRef = useRef<HTMLCanvasElement>(null);
-  const stadiumRef = useRef<ReturnType<typeof import("./stadium3d").createStadium> | null>(null);
+  const stadiumRef = useRef<Awaited<ReturnType<typeof import("./stadium3d").createStadium>> | null>(
+    null,
+  );
   const [webgl, setWebgl] = useState<boolean | null>(null); // null = carregando
   const loadingRef = useRef(true);
   loadingRef.current = webgl === null;
@@ -352,9 +360,11 @@ export function Pitch2D({
   useEffect(() => {
     let cancelled = false;
     import("./stadium3d")
-      .then(({ createStadium }) => {
+      .then(async ({ createStadium }) => {
         if (cancelled || !glRef.current) return;
-        stadiumRef.current = createStadium(glRef.current);
+        const stadium = await createStadium(glRef.current);
+        if (cancelled) return stadium.dispose();
+        stadiumRef.current = stadium;
         setWebgl(true);
       })
       .catch(() => setWebgl(false));
@@ -448,7 +458,17 @@ export function Pitch2D({
         if (dist < 0.012) {
           if (play.arrivedAt === null) play.arrivedAt = time;
           // o placar só muda quando a bola chega ao desfecho
-          if (step.phase === "climax") onResolve?.(play.eventId);
+          if (step.phase === "climax") {
+            onResolve?.(play.eventId);
+            if (
+              step.kind === "shot" &&
+              play.outcome === "gol" &&
+              bounceRef.current.key !== play.eventId
+            ) {
+              celebrateRef.current = { side: play.side, until: time + 3200 };
+              bounceRef.current = { key: play.eventId, at: time };
+            }
+          }
           if (time - play.arrivedAt >= step.dwell / pace) {
             if (play.idx + 1 < play.steps.length) {
               play.idx += 1;
@@ -694,13 +714,28 @@ export function Pitch2D({
                 ...d,
                 keeper: d.group === "GK",
                 kick: !!step && d === holder && left > 0.02,
+                anim: gesture(d, {
+                  step,
+                  holder: d === holder,
+                  ball,
+                  done,
+                  celebrating: time < celebrateRef.current.until ? celebrateRef.current.side : "",
+                  defenderId: playRef.current?.defenderId,
+                  outcome: playRef.current?.outcome,
+                }),
                 dive:
                   shot && d.group === "GK" && d.side !== shot.side
                     ? Math.sign(shot.ty - d.y) * done
                     : 0,
               };
             }),
-            { x: ball.x, y: ball.y, z: Math.sin(done * Math.PI) * arc },
+            {
+              x: ball.x,
+              y: ball.y, // arco do passe e um quique curto na chegada
+              z:
+                Math.sin(done * Math.PI) * arc +
+                (done > 0.85 ? Math.abs(Math.sin(done * 40)) * arc * 0.2 : 0),
+            },
             { home: homeColor, away: awayColor },
           );
         else if (!loadingRef.current)
@@ -756,7 +791,45 @@ export function Pitch2D({
 
   return (
     <div className="space-y-2">
-      <div className="flex justify-end gap-1">
+      <div className="flex flex-wrap items-center justify-end gap-1">
+        {three && webgl ? (
+          <>
+            {(
+              [
+                ["diagonal", "Diagonal"],
+                ["lateral", "Lateral"],
+                ["gol", "Atrás do gol"],
+                ["tatica", "Tática"],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={camera === value}
+                onClick={() => setCamera(value)}
+                className={`rounded-md border border-border px-2 py-1 text-xs ${camera === value ? "bg-accent font-semibold" : "text-muted-foreground"}`}
+              >
+                {label}
+              </button>
+            ))}
+            {(
+              [
+                ["−", -0.2],
+                ["+", 0.2],
+              ] as const
+            ).map(([label, step]) => (
+              <button
+                key={label}
+                type="button"
+                aria-label={step > 0 ? "Aproximar" : "Afastar"}
+                onClick={() => setZoom((z) => Math.min(1.8, Math.max(0.6, z + step)))}
+                className="mr-1 rounded-md border border-border px-3 py-1 text-xs"
+              >
+                {label}
+              </button>
+            ))}
+          </>
+        ) : null}
         {[true, false].map((value) => (
           <button
             key={String(value)}
@@ -801,6 +874,53 @@ export function Pitch2D({
       <p className="text-xs text-muted-foreground">{activePhase}</p>
     </div>
   );
+}
+
+/** Escolhe o gesto de cada atleta a partir do lance em cena (apenas visual). */
+function gesture(
+  d: Dot,
+  s: {
+    step: Step | undefined;
+    holder: boolean;
+    ball: { x: number; y: number };
+    done: number;
+    celebrating: string;
+    defenderId: string | undefined;
+    outcome: Play["outcome"] | undefined;
+  },
+): Anim | undefined {
+  if (s.celebrating) return d.side === s.celebrating && d.group !== "GK" ? "comemora" : undefined;
+  const { step } = s;
+  if (!step) return undefined;
+  const close = Math.hypot(d.x - s.ball.x, d.y - s.ball.y) < 0.045;
+  if (
+    step.kind === "shot" &&
+    d.group === "GK" &&
+    d.side !== step.side &&
+    s.outcome === "defesa" &&
+    close
+  )
+    return "defesa";
+  // cruzamento chegando em quem finaliza
+  if (
+    step.kind === "pass" &&
+    d.id === step.actor &&
+    d.side === step.side &&
+    close &&
+    s.done > 0.7 &&
+    Math.abs(step.ty - 0.5) < 0.15 &&
+    d.group === "ATK"
+  )
+    return "cabeceio";
+  if (
+    s.outcome !== "gol" &&
+    step.phase === "climax" &&
+    d.id === s.defenderId &&
+    d.side !== step.side &&
+    close
+  )
+    return "desarme";
+  return undefined;
 }
 
 function LegendDot({ color, label, ring }: { color: string; label: string; ring?: boolean }) {

@@ -1,5 +1,7 @@
 // Cena 3D da partida (Three.js). Recebe as posições calculadas em Pitch2D (0..1) e só desenha.
 import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 
 const L = 105;
 const W = 68;
@@ -7,7 +9,29 @@ const BALL = 0.18; // proporcional aos jogadores (ampliados 1,3x)
 const wx = (u: number) => (u - 0.5) * L;
 const wz = (v: number) => (v - 0.5) * W;
 
+export type CameraView = "diagonal" | "lateral" | "gol" | "tatica";
+export type Anim = "cabeceio" | "desarme" | "comemora" | "defesa";
+
+/** relógio e empolgação compartilhados com o shader da torcida */
+const crowdTime = { value: 0 };
+const crowdHype = { value: 0.12 };
+
+function cheering(material: THREE.MeshLambertMaterial) {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms["uTime"] = crowdTime;
+    shader.uniforms["uHype"] = crowdHype;
+    shader.vertexShader =
+      "uniform float uTime;\nuniform float uHype;\n" +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\ntransformed.y += max(0.0, sin(uTime * 7.0 + instanceMatrix[3].x * 1.7 + instanceMatrix[3].z * 2.3)) * uHype;",
+      );
+  };
+  return material;
+}
+
 export interface Actor {
+  anim?: Anim | undefined;
   id: string;
   number: number;
   name: string;
@@ -170,7 +194,7 @@ function addStadium(scene: THREE.Scene) {
   }
   const crowd = new THREE.InstancedMesh(
     new THREE.CapsuleGeometry(0.22, 0.3, 2, 6),
-    new THREE.MeshLambertMaterial(),
+    cheering(new THREE.MeshLambertMaterial()),
     seats.length,
   );
   const colors = ["#1d4ed8", "#b91c1c", "#e2e8f0", "#374151", "#1e3a5f", "#d4a514"].map(
@@ -184,11 +208,22 @@ function addStadium(scene: THREE.Scene) {
   scene.add(crowd);
   const heads = new THREE.InstancedMesh(
     new THREE.SphereGeometry(0.17, 8, 6),
-    mat("#b98a6a"),
+    cheering(mat("#b98a6a")),
     seats.length,
   );
   seats.forEach((p, i) => heads.setMatrixAt(i, m.makeTranslation(p.x, p.y + 0.52, p.z)));
   scene.add(heads);
+
+  // torres de refletores
+  const lamp = new THREE.MeshBasicMaterial({ color: "#fffbe6" });
+  for (const sx of [-1, 1])
+    for (const sz of [-1, 1]) {
+      const x = sx * (L / 2 + 20);
+      const z = sz * (W / 2 + (sz < 0 ? 26 : 12));
+      mesh(scene, new THREE.CylinderGeometry(0.35, 0.6, 30, 8), mat("#475569"), x, 15, z);
+      const panel = mesh(scene, new THREE.BoxGeometry(6, 3, 0.6), lamp, x, 31, z);
+      panel.lookAt(0, 0, 0);
+    }
 
   // cobertura da arquibancada principal
   const steel = mat("#1f2937");
@@ -197,113 +232,175 @@ function addStadium(scene: THREE.Scene) {
     mesh(scene, new THREE.CylinderGeometry(0.2, 0.2, 16), steel, x, 8, -W / 2 - 23);
 }
 
+// Modelo dos atletas: Universal Animation Library, de Quaternius (CC0).
 interface Body {
   root: THREE.Group;
-  legs: THREE.Group[];
-  knees: THREE.Group[];
-  arms: THREE.Group[];
-  phase: number;
+  bones: Record<string, THREE.Bone>;
+  mixer: THREE.AnimationMixer;
+  actions: Record<string, THREE.AnimationAction>;
+  current: string;
   px: number;
   pz: number;
+  speed: number;
+}
+
+interface Model {
+  scene: THREE.Object3D;
+  clips: THREE.AnimationClip[];
 }
 
 const SKINS = ["#f1c7a3", "#c98e66", "#8d5a3b", "#5c3a27"];
 const HAIRS = ["#17110d", "#3b2618", "#6b4a2b", "#b58a4a"];
+const kits = new Map<string, THREE.BufferGeometry>();
 
-/** Corpo com proporções humanas (cabeça ≈ 1/8 da altura), em metros. */
-function buildBody(shirt: string, number: number, seed: number): Body {
+/** Pinta o manequim: cada vértice vira camisa, calção, pele, meião, chuteira ou cabelo conforme o osso. */
+function dressed(skinned: THREE.SkinnedMesh, shirt: string, seed: number) {
+  const key = `${shirt}:${seed % 16}`;
+  const cached = kits.get(key);
+  if (cached) return cached;
+  const geo = skinned.geometry.clone();
+  const { position, skinIndex, skinWeight } = geo.attributes as Record<
+    string,
+    THREE.BufferAttribute
+  >;
+  const bones = skinned.skeleton.bones;
+  const at = (name: string) =>
+    bones.find((bone) => bone.name === name)?.getWorldPosition(new THREE.Vector3()) ??
+    new THREE.Vector3();
+  const knee = at("calf_l").y;
+  const hip = at("thigh_l").y;
+  const head = at("Head");
+  const sleeve =
+    Math.abs(at("upperarm_l").x) + 0.55 * Math.abs(at("lowerarm_l").x - at("upperarm_l").x);
+  const color = {
+    shirt: new THREE.Color(shirt),
+    shorts: new THREE.Color(shirt).multiplyScalar(0.25),
+    sock: new THREE.Color(shirt).lerp(new THREE.Color("#ffffff"), 0.15),
+    skin: new THREE.Color(SKINS[seed % 4]!),
+    hair: new THREE.Color(HAIRS[(seed >> 2) % 4]!),
+    boot: new THREE.Color("#101014"),
+  };
+  const colors = new Float32Array(position!.count * 3);
+  const p = new THREE.Vector3();
+  for (let i = 0; i < position!.count; i++) {
+    let joint = 0;
+    let best = -1;
+    for (let k = 0; k < 4; k++)
+      if (skinWeight!.getComponent(i, k) > best) {
+        best = skinWeight!.getComponent(i, k);
+        joint = skinIndex!.getComponent(i, k);
+      }
+    const name = bones[joint]!.name;
+    skinned.getVertexPosition(i, p).applyMatrix4(skinned.matrixWorld);
+    let part: keyof typeof color = "skin";
+    if (/^(spine|clavicle)/.test(name)) part = "shirt";
+    else if (name === "pelvis") part = "shorts";
+    else if (/^upperarm/.test(name)) part = Math.abs(p.x) < sleeve ? "shirt" : "skin";
+    else if (/^thigh/.test(name)) part = p.y > knee + (hip - knee) * 0.4 ? "shorts" : "skin";
+    else if (/^calf/.test(name)) part = p.y < knee - 0.07 ? "sock" : "skin";
+    else if (/^(foot|ball)/.test(name)) part = "boot";
+    else if (
+      name === "Head" &&
+      (p.y > head.y + 0.15 || (p.z < head.z - 0.02 && p.y > head.y + 0.05))
+    )
+      part = "hair";
+    color[part].toArray(colors, i * 3);
+  }
+  geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  kits.set(key, geo);
+  return geo;
+}
+
+function buildBody(model: Model, shirt: string, number: number, seed: number): Body {
   const root = new THREE.Group();
-  const kit = mat(shirt);
-  const skin = mat(SKINS[seed % 4]!);
-  const shorts = mat(new THREE.Color(shirt).multiplyScalar(0.35));
-  const socks = mat(shirt);
-  const boot = mat("#0b0b0d");
-  const group = (parent: THREE.Object3D, x: number, y: number) => {
-    const g = new THREE.Group();
-    g.position.set(x, y, 0);
-    parent.add(g);
-    return g;
-  };
-  /** segmento afunilado pendurado na articulação */
-  const bone = (g: THREE.Group, len: number, r0: number, r1: number, m: THREE.Material) => {
-    mesh(g, new THREE.CylinderGeometry(r0, r1, len, 12), m, 0, -len / 2);
-    mesh(g, new THREE.SphereGeometry(r1, 10, 8), m, 0, -len);
-  };
-
-  // tronco: perfil torneado (cintura fina, peito e ombros largos), achatado na profundidade
-  const profile = [
-    [0, 0],
-    [0.14, 0.01],
-    [0.135, 0.14],
-    [0.17, 0.34],
-    [0.2, 0.48],
-    [0.17, 0.55],
-    [0.06, 0.6],
-  ].map(([x, y]) => new THREE.Vector2(x, y));
-  const torso = mesh(root, new THREE.LatheGeometry(profile, 16), kit, 0, 0.97);
-  torso.scale.z = 0.62;
-  const hips = mesh(root, new THREE.CylinderGeometry(0.14, 0.155, 0.18, 16), shorts, 0, 0.93);
-  hips.scale.z = 0.7;
-  mesh(root, new THREE.CylinderGeometry(0.048, 0.055, 0.1, 10), skin, 0, 1.6);
-  const head = mesh(root, new THREE.SphereGeometry(0.11, 18, 14), skin, 0, 1.73);
-  head.scale.set(0.92, 1.12, 1);
-  const hair = mesh(
-    root,
-    new THREE.SphereGeometry(0.116, 18, 10, 0, Math.PI * 2, 0, 1.35),
-    mat(HAIRS[(seed >> 2) % 4]!),
-    0,
-    1.75,
-    -0.008,
-  );
-  hair.scale.set(0.92, 1.1, 1.02);
-  hair.rotation.x = -0.25;
-
+  const figure = cloneSkinned(model.scene);
+  root.add(figure);
+  root.updateMatrixWorld(true);
+  const bones: Record<string, THREE.Bone> = {};
+  const skins: THREE.SkinnedMesh[] = [];
+  figure.traverse((o) => {
+    if ((o as THREE.Bone).isBone) bones[o.name] = o as THREE.Bone;
+    if ((o as THREE.SkinnedMesh).isSkinnedMesh) skins.push(o as THREE.SkinnedMesh);
+  });
+  for (const skinned of skins) {
+    skinned.skeleton.update();
+    skinned.geometry = dressed(skinned, shirt, seed);
+    skinned.material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 });
+    skinned.castShadow = true;
+    skinned.frustumCulled = false;
+  }
+  // número nas costas, preso ao tronco
   const label = canvasTexture(64, 64, (c) => {
     c.fillStyle = "#fff";
-    c.font = "bold 48px sans-serif";
+    c.font = "bold 50px sans-serif";
     c.textAlign = "center";
     c.textBaseline = "middle";
     c.fillText(String(number), 32, 34);
   });
   const back = mesh(
     root,
-    new THREE.PlaneGeometry(0.22, 0.22),
+    new THREE.PlaneGeometry(0.24, 0.24),
     new THREE.MeshBasicMaterial({ map: label, transparent: true }),
     0,
-    1.34,
-    -0.125,
+    1.33,
+    -0.17,
   );
   back.rotation.y = Math.PI;
+  root.updateMatrixWorld(true);
+  bones["spine_03"]?.attach(back);
 
-  const knees: THREE.Group[] = [];
-  const legs = [-0.085, 0.085].map((x) => {
-    const hip = group(root, x, 0.93);
-    bone(hip, 0.44, 0.075, 0.05, skin);
-    mesh(hip, new THREE.CylinderGeometry(0.088, 0.078, 0.25, 12), shorts, 0, -0.1);
-    const knee = group(hip, 0, -0.44);
-    bone(knee, 0.43, 0.052, 0.034, skin);
-    mesh(knee, new THREE.CylinderGeometry(0.056, 0.038, 0.31, 12), socks, 0, -0.27);
-    mesh(knee, new THREE.BoxGeometry(0.095, 0.065, 0.23), boot, 0, -0.455, 0.05);
-    knees.push(knee);
-    return hip;
-  });
-  const arms = [-1, 1].map((side) => {
-    const shoulder = group(root, side * 0.215, 1.48);
-    shoulder.rotation.z = side * 0.14;
-    bone(shoulder, 0.29, 0.055, 0.036, skin);
-    mesh(shoulder, new THREE.CylinderGeometry(0.062, 0.05, 0.18, 12), kit, 0, -0.07);
-    const elbow = group(shoulder, 0, -0.29);
-    elbow.rotation.x = -0.5;
-    bone(elbow, 0.27, 0.036, 0.026, skin);
-    return shoulder;
-  });
-
-  root.traverse((o) => (o.castShadow = true));
-  root.scale.setScalar(1.3);
-  return { root, legs, knees, arms, phase: Math.random() * 6, px: 0, pz: 0 };
+  const mixer = new THREE.AnimationMixer(figure);
+  const actions = Object.fromEntries(
+    model.clips.map((clip) => [clip.name, mixer.clipAction(clip)]),
+  );
+  actions["Idle_Loop"]?.play();
+  mixer.update(Math.random() * 2);
+  root.scale.setScalar(1.45);
+  return { root, bones, mixer, actions, current: "Idle_Loop", px: 0, pz: 0, speed: 0 };
 }
 
-export function createStadium(canvas: HTMLCanvasElement) {
+/** Escolhe a animação pela velocidade (ou pelo gesto) e faz a transição suave. */
+function animate(body: Body, speed: number, anim: Anim | undefined, dt: number) {
+  const [name, pace]: [string, number] =
+    anim === "comemora"
+      ? ["Dance_Loop", 1]
+      : anim === "cabeceio"
+        ? ["Jump_Loop", 1]
+        : speed < 0.6
+          ? ["Idle_Loop", 1]
+          : speed < 3.5
+            ? ["Walk_Loop", speed / 2]
+            : speed < 8
+              ? ["Jog_Fwd_Loop", speed / 5.5]
+              : ["Sprint_Loop", speed / 10];
+  const next = body.actions[name];
+  if (next && body.current !== name) {
+    body.actions[body.current]?.fadeOut(0.2);
+    next.reset().fadeIn(0.2).play();
+    body.current = name;
+  }
+  body.actions[body.current]?.setEffectiveTimeScale(Math.max(0.7, Math.min(1.6, pace)));
+  body.mixer.update(dt);
+}
+
+const swingAxis = new THREE.Vector3();
+const swing = new THREE.Quaternion();
+const parentTurn = new THREE.Quaternion();
+
+/** Gira um osso no eixo lateral do atleta, por cima da animação (negativo = para a frente). */
+function bend(body: Body, bone: string, angle: number) {
+  const target = body.bones[bone];
+  if (!target?.parent) return;
+  swingAxis.set(1, 0, 0).applyQuaternion(body.root.quaternion);
+  swing.setFromAxisAngle(swingAxis, angle);
+  target.parent.getWorldQuaternion(parentTurn);
+  target.quaternion.premultiply(parentTurn.clone().invert().multiply(swing).multiply(parentTurn));
+  target.updateMatrixWorld(true);
+}
+
+export async function createStadium(canvas: HTMLCanvasElement) {
+  const gltf = await new GLTFLoader().loadAsync("/models/player.glb");
+  const model: Model = { scene: gltf.scene, clips: gltf.animations };
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   const scene = new THREE.Scene();
@@ -331,7 +428,18 @@ export function createStadium(canvas: HTMLCanvasElement) {
     opacity: 0.28,
     depthWrite: false,
   });
-  const ball = mesh(scene, new THREE.SphereGeometry(BALL, 12, 10), mat("#ffffff"));
+  const ball = mesh(
+    scene,
+    new THREE.SphereGeometry(BALL, 16, 12),
+    new THREE.MeshLambertMaterial({
+      map: canvasTexture(128, 64, (c) => {
+        c.fillStyle = "#fff";
+        c.fillRect(0, 0, 128, 64);
+        c.fillStyle = "#111827";
+        for (let i = 0; i < 14; i++) c.fillRect((i * 37) % 128, (i * 23) % 56, 9, 9);
+      }),
+    }),
+  );
   const ballShadow = mesh(scene, shadowGeo, shadowMat);
   ballShadow.rotation.x = -Math.PI / 2;
   ballShadow.scale.setScalar(0.3);
@@ -348,8 +456,26 @@ export function createStadium(canvas: HTMLCanvasElement) {
   let tagName = "";
   let focus = 0;
   let size = "";
+  let last = performance.now();
+  let view: CameraView = "diagonal";
+  let zoom = 1;
+  let lastBall = new THREE.Vector2();
+
+  // anel no chão de quem tem a bola
+  const ring = mesh(
+    scene,
+    new THREE.RingGeometry(0.9, 1.15, 32),
+    new THREE.MeshBasicMaterial({ color: "#fde047", depthWrite: false }),
+  );
+  ring.rotation.x = -Math.PI / 2;
+  const eye = new THREE.Vector3(-30, 30, 66);
+  const aim = new THREE.Vector3();
 
   return {
+    setCamera(next: CameraView, scale: number) {
+      view = next;
+      zoom = scale;
+    },
     update(
       actors: Actor[],
       b: { x: number; y: number; z: number },
@@ -363,6 +489,9 @@ export function createStadium(canvas: HTMLCanvasElement) {
         camera.aspect = w / h;
         camera.updateProjectionMatrix();
       }
+      const tick = performance.now();
+      const dt = Math.min(0.05, Math.max(0.001, (tick - last) / 1000));
+      last = tick;
       const bx = wx(b.x);
       const bz = wz(b.y);
       let holder: Actor | null = null;
@@ -374,6 +503,7 @@ export function createStadium(canvas: HTMLCanvasElement) {
         let body = bodies.get(key);
         if (!body) {
           body = buildBody(
+            model,
             a.keeper ? "#d4d416" : colors[a.side],
             a.number,
             a.number * 7 + (a.side === "home" ? 1 : 2),
@@ -387,31 +517,37 @@ export function createStadium(canvas: HTMLCanvasElement) {
         const z = wz(a.y);
         const moved = Math.hypot(x - body.px, z - body.pz);
         // vira para onde corre; parado, olha para a bola
-        const running = moved > 0.03;
+        const running = moved > 0.02;
         const heading = running ? Math.atan2(x - body.px, z - body.pz) : Math.atan2(bx - x, bz - z);
         const turn = Math.atan2(
           Math.sin(heading - body.root.rotation.y),
           Math.cos(heading - body.root.rotation.y),
         );
         body.root.rotation.y += turn * 0.2;
-        body.phase += Math.min(0.35, moved * 1.4);
-        const swing = Math.sin(body.phase) * Math.min(0.65, moved * 10);
-        body.legs.forEach((leg, i) => (leg.rotation.x = (i ? -1 : 1) * swing));
-        body.knees.forEach(
-          (knee, i) =>
-            (knee.rotation.x =
-              Math.max(0, Math.sin(body.phase + (i ? 0 : Math.PI) + 1.3)) * Math.abs(swing) * 1.8),
-        );
-        body.root.rotation.x = Math.min(0.16, moved * 1.2);
-        body.arms.forEach((arm, i) => (arm.rotation.x = (i ? 1 : -1) * swing * 0.8));
-        if (a.kick && body.legs[1] && body.knees[1]) {
-          body.legs[1].rotation.x = -1.2;
-          body.knees[1].rotation.x = 0.3;
-        }
+        body.speed += (moved / dt - body.speed) * 0.15;
+        animate(body, body.speed, a.anim, dt);
+        body.root.rotation.x = 0;
         const dive = a.dive ?? 0;
         if (dive) body.root.rotation.y = Math.atan2(bx - x, 0);
         body.root.rotation.z = dive * 1.35 * (x > 0 ? 1 : -1);
         body.root.position.set(x, Math.abs(dive) * 0.5, z + dive * 2.2);
+        // gestos aplicados por cima da animação do esqueleto
+        body.root.updateMatrixWorld(true);
+        if (a.kick) {
+          bend(body, "thigh_r", -1.0);
+          bend(body, "calf_r", 0.25);
+        }
+        if (a.anim === "cabeceio") {
+          body.root.position.y = 0.9;
+          bend(body, "spine_02", 0.45);
+        } else if (a.anim === "desarme") {
+          body.root.rotation.x = -1.15;
+          body.root.position.y = 0.25;
+          bend(body, "thigh_r", -0.5);
+        } else if (a.anim === "defesa" || dive) {
+          bend(body, "upperarm_l", -2.2);
+          bend(body, "upperarm_r", -2.2);
+        }
         body.px = x;
         body.pz = z;
         const d = Math.hypot(x - bx, z - bz);
@@ -427,6 +563,12 @@ export function createStadium(canvas: HTMLCanvasElement) {
         }
 
       ball.position.set(bx, BALL + b.z * L, bz);
+      // a bola rola no sentido do movimento
+      ball.rotation.z -= (bx - lastBall.x) / BALL;
+      ball.rotation.x += (bz - lastBall.y) / BALL;
+      lastBall.set(bx, bz);
+      ring.visible = !!holder;
+      if (holder) ring.position.set(wx(holder.x), 0.07, wz(holder.y));
       ballShadow.position.set(bx, 0.05, bz);
       tag.visible = !!holder;
       if (holder) {
@@ -448,14 +590,31 @@ export function createStadium(canvas: HTMLCanvasElement) {
         }
       }
 
-      // câmera elevada, levemente de lado, acompanhando a bola
-      focus += (bx - focus) * 0.09;
+      const now = performance.now() / 1000;
+      crowdTime.value = now;
+      crowdHype.value +=
+        ((actors.some((p) => p.anim === "comemora") ? 0.75 : 0.12) - crowdHype.value) * 0.08;
+
+      // acompanha a bola e antecipa a área; cada ângulo tem posição própria
+      focus += (bx - focus) * 0.06;
       const far = w / h < 1.6 ? 1.12 : 1;
-      camera.position.set(focus * 0.6 - 10, 27 * far, 70 * far);
-      camera.lookAt(focus * 0.85, 0, -3);
-      // zoom de transmissão: aproxima quando a bola chega perto de uma área
-      const fov = 21 - Math.min(1, Math.max(0, (Math.abs(bx) - 18) / 18)) * 4;
-      camera.fov += (fov - camera.fov) * 0.05;
+      const side = focus >= 0 ? 1 : -1;
+      const [from, to] = {
+        diagonal: [
+          new THREE.Vector3(focus * 0.6 - 30, 30, 62),
+          new THREE.Vector3(focus * 0.85, 0, -3),
+        ],
+        lateral: [new THREE.Vector3(focus * 0.7, 25, 68), new THREE.Vector3(focus * 0.85, 0, -2)],
+        gol: [new THREE.Vector3(side * 88, 24, 20), new THREE.Vector3(focus * 0.6, 0, 0)],
+        tatica: [new THREE.Vector3(0, 118, 62), new THREE.Vector3(0, 0, 2)],
+      }[view] as [THREE.Vector3, THREE.Vector3];
+      eye.lerp(from.multiplyScalar(far), 0.06);
+      aim.lerp(to, 0.08);
+      camera.position.copy(eye);
+      camera.lookAt(aim);
+      // zoom de transmissão perto das áreas, somado ao escolhido pelo treinador
+      const near = view === "tatica" ? 0 : Math.min(1, Math.max(0, (Math.abs(bx) - 18) / 18));
+      camera.fov += (((view === "tatica" ? 32 : 21) - near * 4) / zoom - camera.fov) * 0.08;
       camera.updateProjectionMatrix();
       renderer.render(scene, camera);
     },
@@ -469,6 +628,7 @@ export function createStadium(canvas: HTMLCanvasElement) {
           material.dispose();
         }
       });
+      kits.clear();
       renderer.dispose();
     },
   };
