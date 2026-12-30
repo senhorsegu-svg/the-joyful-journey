@@ -151,6 +151,7 @@ export function buildClubTeam(state: ClubTacticState, opts: BuildTeamOptions = {
     id: opts.id ?? "club",
     name: opts.name ?? "Meu Clube",
     badge: opts.badge ?? "MC",
+    formation: state.setup.formation,
     posture: opts.posture ?? "equilibrada",
     subsUsed: 0,
     instructions: state.instructions ?? DEFAULT_INSTRUCTIONS,

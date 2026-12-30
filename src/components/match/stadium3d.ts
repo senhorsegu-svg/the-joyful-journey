@@ -3,6 +3,7 @@ import * as THREE from "three";
 
 const L = 105;
 const W = 68;
+const BALL = 0.18; // proporcional aos jogadores (ampliados 1,3x)
 const wx = (u: number) => (u - 0.5) * L;
 const wz = (v: number) => (v - 0.5) * W;
 
@@ -327,10 +328,10 @@ export function createStadium(canvas: HTMLCanvasElement) {
     opacity: 0.28,
     depthWrite: false,
   });
-  const ball = mesh(scene, new THREE.SphereGeometry(0.38, 12, 10), mat("#ffffff"));
+  const ball = mesh(scene, new THREE.SphereGeometry(BALL, 12, 10), mat("#ffffff"));
   const ballShadow = mesh(scene, shadowGeo, shadowMat);
   ballShadow.rotation.x = -Math.PI / 2;
-  ballShadow.scale.setScalar(0.6);
+  ballShadow.scale.setScalar(0.3);
 
   // nome de quem está com a bola
   const tagCanvas = document.createElement("canvas");
@@ -415,7 +416,7 @@ export function createStadium(canvas: HTMLCanvasElement) {
           bodies.delete(key);
         }
 
-      ball.position.set(bx, 0.38 + b.z * L, bz);
+      ball.position.set(bx, BALL + b.z * L, bz);
       ballShadow.position.set(bx, 0.05, bz);
       tag.visible = !!holder;
       if (holder) {

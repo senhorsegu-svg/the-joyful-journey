@@ -12,6 +12,7 @@
  * Abaixo de 50 os atributos sofrem debuff proporcional (até -20%).
  */
 
+import { getFormation } from "./formations";
 import { getRole, roleMod, type PlayerRoleId } from "./playerRoles";
 import {
   instructionEffects,
@@ -54,6 +55,8 @@ export interface MatchTeam {
   starters: MatchPlayer[]; // 11
   bench: MatchPlayer[];
   subsUsed: number;
+  /** Formação escolhida (sem ela vale o 4-4-2). */
+  formation?: string | undefined;
   /** Instruções da equipe (estratégia, geral, ataque, defesa, bolas paradas). */
   instructions?: TeamInstructions | undefined;
 }
@@ -99,9 +102,36 @@ export const POSTURE_OPTIONS = (Object.keys(POSTURE) as MatchPosture[]).map((val
   label: POSTURE[value].label,
 }));
 
-/** Contra-ataque contra time totalmente ofensivo: +20 na posse recuperada. */
+/** Contra-ataque contra time totalmente ofensivo: bônus na posse recuperada. */
 function counterBonus(mine: MatchPosture, theirs: MatchPosture) {
-  return mine === "contra-ataque" && theirs === "ofensiva" ? 20 : 0;
+  return mine === "contra-ataque" && theirs === "ofensiva" ? 8 : 0;
+}
+
+// ---------------- calibragem, formação e mando ----------------
+
+/** Chance base de uma chegada virar gol; calibrada para cerca de 2,7 gols por jogo. */
+const GOAL_BASE = 0.135;
+const HOME_CHANCE = 1.05;
+const HOME_POWER = 2;
+/** Volume de chances criadas e cedidas por postura: atacar mais também expõe mais. */
+const POSTURE_PACE: Record<MatchPosture, { own: number; conceded: number }> = {
+  retranca: { own: 0.6, conceded: 0.95 },
+  equilibrada: { own: 1, conceded: 1 },
+  ofensiva: { own: 1.3, conceded: 1.1 },
+  "contra-ataque": { own: 0.8, conceded: 0.95 },
+};
+/** Peso da postura na força de cada finalização. */
+const POSTURE_WEIGHT = 0.4;
+
+/** Compara a formação com o 4-4-2: mais meias dão posse, mais atacantes dão chances, mais defensores protegem. */
+export function formationEffects(team: MatchTeam) {
+  const slots = getFormation(team.formation).slots;
+  const count = (group: MatchPositionGroup) => slots.filter((s) => s.group === group).length;
+  return {
+    mid: (count("MID") - 4) * 3,
+    chance: 1 + (count("ATK") - 2) * 0.12,
+    def: (count("DEF") - 4) * 5,
+  };
 }
 
 // ---------------- stamina / debuff ----------------
@@ -251,12 +281,14 @@ export function simulateMinute(sim: MatchSim): MatchSim {
   const midHome =
     avgBy(home, ["MID"], "passing") +
     POSTURE[home.posture].mid +
+    formationEffects(home).mid +
     homeFx.mid +
     rng(1, 20) -
     fatiguePenalty(home);
   const midAway =
     avgBy(away, ["MID"], "passing") +
     POSTURE[away.posture].mid +
+    formationEffects(away).mid +
     awayFx.mid +
     rng(1, 20) -
     fatiguePenalty(away);
@@ -291,7 +323,11 @@ export function simulateMinute(sim: MatchSim): MatchSim {
     const synergy = roleSynergy(atkTeam, defTeam);
     // contra-ataque contra time aberto gera mais chegadas limpas
     const pressure =
-      (0.08 + own / 700) *
+      (0.05 + own / 1200) *
+      POSTURE_PACE[atkTeam.posture].own *
+      POSTURE_PACE[defTeam.posture].conceded *
+      formationEffects(atkTeam).chance *
+      (key === "home" ? HOME_CHANCE : 1) *
       (counter > 0 ? 1.2 : 1) *
       synergy.chance *
       atkFx.chance *
@@ -306,8 +342,9 @@ export function simulateMinute(sim: MatchSim): MatchSim {
       ] ?? atkTeam.starters[0]!;
 
     const attackPower =
-      (attr(finisher, "finishing") + POSTURE[atkTeam.posture].atk + atkFx.atk + counter + synergy.power) *
+      (attr(finisher, "finishing") + POSTURE[atkTeam.posture].atk * POSTURE_WEIGHT + atkFx.atk + counter + synergy.power) *
         atkFx.conversion +
+      (key === "home" ? HOME_POWER : 0) +
       rng(1, 25);
 
     const gk = keeper(defTeam);
@@ -315,8 +352,9 @@ export function simulateMinute(sim: MatchSim): MatchSim {
       (gk ? attr(gk, "defending") : 45) +
       avgBy(defTeam, ["DEF"], "defending") * 0.4 +
       4 + // organização defensiva do bloco
-      POSTURE[defTeam.posture].def +
+      POSTURE[defTeam.posture].def * POSTURE_WEIGHT +
       defFx.def +
+      formationEffects(defTeam).def +
       rng(1, 25);
 
     const move = MOVES[Math.floor(Math.random() * MOVES.length)]!;
@@ -324,12 +362,15 @@ export function simulateMinute(sim: MatchSim): MatchSim {
     next.shots[key] += 1;
     next.ballZone = key === "home" ? "away-third" : "home-third";
 
-    if (attackPower > defensePower) {
+    // a diferença de força muda a probabilidade, sem tornar o gol certo
+    const goalChance = Math.min(0.4, Math.max(0.02, GOAL_BASE * Math.exp((attackPower - defensePower) / 35)));
+    const roll = Math.random();
+    if (roll < goalChance) {
       next.score[key] += 1;
       events.push(
         evt(minute, key, "gol", `${buildup}! ${finisher.name} solta o ${move}... GOL do ${atkTeam.name}!`),
       );
-    } else if (defensePower - attackPower <= 6) {
+    } else if (roll < goalChance + 0.35) {
       events.push(
         evt(
           minute,
