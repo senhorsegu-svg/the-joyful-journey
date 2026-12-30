@@ -231,7 +231,7 @@ function ClubPage() {
               </CardContent>
             </Card>
 
-            <TacticCard />
+            <TacticCard players={club.squad} />
           </aside>
         </div>
       </div>

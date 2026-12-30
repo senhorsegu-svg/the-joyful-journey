@@ -1,3 +1,4 @@
+import type { MatchPlayer } from "@/utils/matchEngine";
 import { loadPosture, POSTURES } from "@/utils/coach";
 import { FORMATIONS_LIST } from "@/utils/formations";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
@@ -67,18 +68,22 @@ function MatchDashboard() {
   const [save] = useGame();
   const identity = save ? getIdentity(save.club) : null;
   const balance = save?.club.coins ?? 0;
+  const players = save?.club.squad;
 
   const [instructions, setInstructions] = useState<Instructions>(DEFAULT_INSTRUCTIONS);
   const [club, setClub] = useState<ClubTacticState | null>(null);
   const [stake, setStake] = useState<number>(X1_MATCH_STAKES[0]);
   const [modalOpen, setModalOpen] = useState(false);
-  const [live, setLive] = useState<{ home: MatchTeam; away: MatchTeam; stake: number } | null>(null);
+  const [live, setLive] = useState<{ home: MatchTeam; away: MatchTeam; stake: number } | null>(
+    null,
+  );
 
   useEffect(() => {
-    const state = loadClubTactics();
+    if (!players) return;
+    const state = loadClubTactics(players);
     setClub(state);
     setInstructions(state.instructions ?? loadInstructions());
-  }, []);
+  }, [players]);
 
   const previewSquad = useMemo(
     () =>
@@ -102,16 +107,20 @@ function MatchDashboard() {
       : fallback;
     // cada adversário chega com um plano e um nível diferentes
     const pickOne = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)]!;
-    const boost = Math.floor(Math.random() * 15) + 5;
+    // o adversário fica próximo do nível do seu time: de um pouco mais fraco a bem mais forte
+    const level = (list: MatchPlayer[]) =>
+      list.reduce((n, p) => n + p.finishing + p.passing + p.defending, 0) / (list.length * 3);
+    const boost =
+      Math.round(level(home.starters) - level(away.starters)) + Math.floor(Math.random() * 13) - 5;
     const rival: MatchTeam = {
       ...away,
       posture: pickOne(POSTURES),
       formation: pickOne(FORMATIONS_LIST),
       starters: away.starters.map((p) => ({
         ...p,
-        finishing: Math.min(99, p.finishing + boost),
-        passing: Math.min(99, p.passing + boost),
-        defending: Math.min(99, p.defending + boost),
+        finishing: Math.max(20, Math.min(99, p.finishing + boost)),
+        passing: Math.max(20, Math.min(99, p.passing + boost)),
+        defending: Math.max(20, Math.min(99, p.defending + boost)),
       })),
     };
     return { home, away: rival };
@@ -164,7 +173,6 @@ function MatchDashboard() {
       if (mode === "x1" && live) {
         settleX1({ stake: live.stake, result, opponent: sim.away.name, score, feeRate: BURN_RATE });
       }
-
     },
     [mode, live],
   );
@@ -193,14 +201,17 @@ function MatchDashboard() {
                 <div className="grid gap-3 md:grid-cols-3">
                   {(Object.keys(MATCH_MODES) as MatchMode[]).map((key) => {
                     const info = MATCH_MODES[key];
-                    const price = key === "official" ? OFFICIAL_ENTRY_FEE : key === "x1" ? stake : 0;
+                    const price =
+                      key === "official" ? OFFICIAL_ENTRY_FEE : key === "x1" ? stake : 0;
                     return (
                       <button
                         key={key}
                         type="button"
                         onClick={() => navigate({ to: "/match", search: { mode: key } })}
                         className={`rounded-lg border p-4 text-left transition ${
-                          mode === key ? "border-primary bg-primary/5" : "border-border hover:border-primary/50"
+                          mode === key
+                            ? "border-primary bg-primary/5"
+                            : "border-border hover:border-primary/50"
                         }`}
                       >
                         <p className="font-semibold text-foreground">

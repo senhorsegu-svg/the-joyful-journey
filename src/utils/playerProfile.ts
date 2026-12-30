@@ -98,7 +98,8 @@ export function tierOf(overall: number): Tier {
 export function buildProfile(player: MatchPlayer): PlayerProfile {
   const rnd = hash(player.id);
   const overall = playerOverall(player);
-  const age = 18 + Math.floor(rnd() * 18);
+  const drawn = 18 + Math.floor(rnd() * 18);
+  const age = player.age ?? drawn;
   const nationality = NATIONS[Math.floor(rnd() * NATIONS.length)]!;
   const foot = player.foot === "E" ? "Canhoto" : FEET[Math.floor(rnd() * FEET.length)]!;
   const secondaryOpts = SECONDARY[player.group];

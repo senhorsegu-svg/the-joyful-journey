@@ -65,6 +65,7 @@ export const Route = createFileRoute("/taticas")({
 
 function TacticsHub() {
   const [save] = useGame();
+  const players = save?.club.squad;
   const identity = save ? getIdentity(save.club) : null;
 
   const [squad, setSquad] = useState<MatchPlayer[]>([]);
@@ -79,12 +80,13 @@ function TacticsHub() {
 
   // estado persistido é lido após a hidratação (localStorage)
   useEffect(() => {
-    const state = loadClubTactics();
+    if (!players) return;
+    const state = loadClubTactics(players);
     setSquad(state.squad);
     setSetup(state.setup);
     setInstructions(state.instructions);
     setContracts(loadContracts(state.squad));
-  }, []);
+  }, [players]);
 
   const formation = getFormation(setup?.formation);
   const byId = useMemo(() => new Map(squad.map((p) => [p.id, p])), [squad]);

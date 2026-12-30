@@ -1,17 +1,18 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
+import type { Player } from "@/lib/game/types";
 import { loadPosture, POSTURES, savePosture } from "@/utils/coach";
 import { loadSetup, loadSquad, saveSetup } from "@/utils/clubTactics";
 import { FORMATIONS_LIST, getFormation } from "@/utils/formations";
 import { POSTURE_OPTIONS, type MatchPosture } from "@/utils/matchEngine";
 
 /** Mesma tática usada pela partida e pela aba Tática. */
-export function TacticCard() {
+export function TacticCard({ players }: { players: Player[] }) {
   const [state, setState] = useState<{ formation: string; posture: MatchPosture } | null>(null);
   useEffect(() => {
-    setState({ formation: loadSetup(loadSquad()).formation, posture: loadPosture() });
-  }, []);
+    setState({ formation: loadSetup(loadSquad(players)).formation, posture: loadPosture() });
+  }, [players]);
   if (!state) return null;
   const select = "w-full rounded-md border border-border bg-background px-2 py-2";
 
@@ -43,7 +44,7 @@ export function TacticCard() {
           value={state.formation}
           onChange={(e) => {
             const formation = getFormation(e.target.value).id;
-            saveSetup({ ...loadSetup(loadSquad()), formation });
+            saveSetup({ ...loadSetup(loadSquad(players)), formation });
             setState({ ...state, formation });
           }}
         >

@@ -34,6 +34,9 @@ export interface MatchPlayer {
   passing: number;
   defending: number;
   stamina: number; // 0-100
+  /** força exibida na aba Elenco */
+  overall?: number | undefined;
+  age?: number | undefined;
   /** Função tática individual (estilo FM). */
   role?: PlayerRoleId | undefined;
   /** Liderança / experiência (capitão). */
