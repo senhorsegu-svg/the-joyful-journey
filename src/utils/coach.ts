@@ -1,6 +1,6 @@
 /** Confronto de estilos, adversário e leitura do auxiliar técnico. */
 import { getFormation } from "./formations";
-import type { MatchPosture, MatchSim, MatchTeam } from "./matchEngine";
+import type { MatchPlayer, MatchPosture, MatchSim, MatchTeam } from "./matchEngine";
 
 const POSTURE_KEY = "fnft:club-posture:v1";
 export const POSTURES: MatchPosture[] = ["retranca", "equilibrada", "ofensiva", "contra-ataque"];
@@ -78,7 +78,43 @@ export function advise(sim: MatchSim) {
     tips.push("Jogue Equilibrada: atacar com todos só alimenta o contra-ataque deles.");
   if (sim.away.posture === "equilibrada")
     tips.push("Sem ponto fraco claro: vença o meio-campo ou ajuste a postura ao placar.");
-  if (frontStamina(sim.home) < 65)
-    tips.push("Seu meio e ataque estão cansados: faça substituições.");
+  return tips;
+}
+
+/** Quanto o jogador rende na postura atual, já descontado o cansaço. */
+export function tacticalScore(p: MatchPlayer, posture: MatchPosture) {
+  const key =
+    posture === "ofensiva" ? p.finishing : posture === "retranca" ? p.defending : p.passing;
+  const skill = (p.overall ?? (p.finishing + p.passing + p.defending) / 3) * 0.7 + key * 0.3;
+  return skill * (0.6 + (0.4 * p.stamina) / 100);
+}
+
+/** Melhor reserva da mesma posição para a tática atual. */
+export function bestReplacement(team: MatchTeam, out: MatchPlayer, taken = new Set<string>()) {
+  return team.bench
+    .filter((b) => !taken.has(b.id) && (b.position ?? b.group) === (out.position ?? out.group))
+    .sort((a, b) => tacticalScore(b, team.posture) - tacticalScore(a, team.posture))[0];
+}
+
+export interface SubTip {
+  out: MatchPlayer;
+  in: MatchPlayer;
+  when: "agora" | "em breve";
+}
+
+/** Quem trocar e quando: o cansaço decide o momento; a posição e a tática decidem o substituto. */
+export function subAdvice(team: MatchTeam, minute: number): SubTip[] {
+  const taken = new Set<string>();
+  const tips: SubTip[] = [];
+  for (const out of [...team.starters].sort((a, b) => a.stamina - b.stamina)) {
+    if (tips.length >= Math.min(3, 5 - team.subsUsed)) break;
+    if (out.group === "GK" || out.stamina >= 65) continue;
+    const sub = bestReplacement(team, out, taken);
+    // só vale se quem entra render mais que o titular cansado
+    if (!sub || tacticalScore(sub, team.posture) <= tacticalScore(out, team.posture)) continue;
+    taken.add(sub.id);
+    const now = out.stamina < 45 || (out.stamina < 55 && minute >= 55);
+    tips.push({ out, in: sub, when: now ? "agora" : "em breve" });
+  }
   return tips;
 }

@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { POSTURE_OPTIONS, type MatchPlayer, type MatchPosture, type MatchTeam } from "@/utils/matchEngine";
+import { bestReplacement } from "@/utils/coach";
 import type { PlayerRoleId } from "@/utils/playerRoles";
 
 interface Props {
@@ -15,8 +16,7 @@ interface Props {
 }
 
 export function LiveTacticsPanel({ team, onPosture, onSub, onRole, disabled }: Props) {
-  const benchFor = (p: MatchPlayer) =>
-    team.bench.find((b) => b.group === p.group) ?? team.bench[0] ?? null;
+  const benchFor = (p: MatchPlayer) => bestReplacement(team, p);
 
   return (
     <Card>
@@ -47,7 +47,7 @@ export function LiveTacticsPanel({ team, onPosture, onSub, onRole, disabled }: P
               const sub = benchFor(p);
               return (
                 <div key={p.id} className="flex items-start gap-2 rounded-md border border-border/60 p-2">
-                  <span className="w-8 shrink-0 pt-0.5 text-[10px] font-semibold text-muted-foreground">{p.group}</span>
+                  <span className="w-8 shrink-0 pt-0.5 text-[10px] font-semibold text-muted-foreground">{p.position ?? p.group}</span>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5 truncate text-xs text-foreground">
                       <span className="truncate">{p.name}</span>
@@ -82,6 +82,8 @@ export function LiveTacticsPanel({ team, onPosture, onSub, onRole, disabled }: P
                     className="h-7 shrink-0 px-2 text-[10px]"
                     disabled={disabled || !sub || team.subsUsed >= 5}
                     onClick={() => sub && onSub(p.id, sub.id)}
+                    title={sub ? `Entra ${sub.name} (${sub.position})` : "Sem reserva da posição"}
+                    aria-label={sub ? `Trocar ${p.name} por ${sub.name}` : "Sem reserva da posição"}
                   >
                     🔁
                   </Button>

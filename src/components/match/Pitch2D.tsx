@@ -344,7 +344,9 @@ export function Pitch2D({
   const camRef = useRef(0.5);
   const glRef = useRef<HTMLCanvasElement>(null);
   const stadiumRef = useRef<ReturnType<typeof import("./stadium3d").createStadium> | null>(null);
-  const [webgl, setWebgl] = useState(false);
+  const [webgl, setWebgl] = useState<boolean | null>(null); // null = carregando
+  const loadingRef = useRef(true);
+  loadingRef.current = webgl === null;
 
   // o Three.js só é baixado na tela de partida; sem WebGL fica o desenho em perspectiva
   useEffect(() => {
@@ -397,7 +399,9 @@ export function Pitch2D({
         const focus = clamp(w / 2 + (camRef.current - 0.5) * w * 0.8, half, w - half);
         ctx.translate(w / 2 - focus * zoom, -h * (zoom - 1) * 0.55);
         ctx.scale(zoom, zoom);
-        drawPitch3D(ctx, w, h);
+        // enquanto o 3D carrega, não mostra o desenho reserva
+        if (!loadingRef.current) drawPitch3D(ctx, w, h);
+        else ctx.clearRect(0, 0, w, h);
       } else drawPitch(ctx, w, h);
 
       const dt = lastFrameRef.current
@@ -699,7 +703,8 @@ export function Pitch2D({
             { x: ball.x, y: ball.y, z: Math.sin(done * Math.PI) * arc },
             { home: homeColor, away: awayColor },
           );
-        else actors.sort((p, q) => p.v - q.v).forEach((actor) => actor.draw());
+        else if (!loadingRef.current)
+          actors.sort((p, q) => p.v - q.v).forEach((actor) => actor.draw());
       } else {
         for (const d of dotsRef.current) {
           const px = d.x * w;
@@ -765,6 +770,11 @@ export function Pitch2D({
         ))}
       </div>
       <div className="relative">
+        {three && webgl === null ? (
+          <p className="absolute inset-0 z-10 grid place-items-center text-sm text-muted-foreground">
+            Preparando o estádio…
+          </p>
+        ) : null}
         <canvas
           ref={canvasRef}
           role="img"

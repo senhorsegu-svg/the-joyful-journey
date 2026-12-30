@@ -192,6 +192,7 @@ export function MatchArena({
           />
           <CoachPanel
             sim={shown}
+            onSub={doSub}
             free={mode === "simulation"}
             onFormation={(formation) =>
               setSim((prev) => ({ ...prev, home: { ...prev.home, formation } }))

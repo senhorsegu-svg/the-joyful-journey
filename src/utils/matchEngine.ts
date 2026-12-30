@@ -315,7 +315,7 @@ export function substitute(team: MatchTeam, outId: string, inId: string): MatchT
   const starters = [...team.starters];
   const bench = [...team.bench];
   const outPlayer = starters[outIdx]!;
-  const inPlayer = { ...bench[inIdx]!, stamina: 100, group: outPlayer.group };
+  const inPlayer = { ...bench[inIdx]!, stamina: 100, group: outPlayer.group, slotTag: outPlayer.slotTag };
   starters[outIdx] = inPlayer;
   bench.splice(inIdx, 1);
   return { ...team, starters, bench, subsUsed: team.subsUsed + 1 };
