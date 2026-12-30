@@ -20,6 +20,7 @@ import {
   type MatchTeam,
 } from "@/utils/matchEngine";
 import { lastChance } from "./lastChance";
+import { CoachPanel } from "./CoachPanel";
 import type { PlayerRoleId } from "@/utils/playerRoles";
 import { teamOverall } from "@/utils/demoTeams";
 import {
@@ -189,6 +190,13 @@ export function MatchArena({
             onChange={onInstructions}
             onSave={saveInstructions}
           />
+          <CoachPanel
+            sim={shown}
+            free={mode === "simulation"}
+            onFormation={(formation) =>
+              setSim((prev) => ({ ...prev, home: { ...prev.home, formation } }))
+            }
+          />
           <LiveTacticsPanel
             team={sim.home}
             onPosture={setPosture}
@@ -202,7 +210,7 @@ export function MatchArena({
                 Adversário: <span className="text-foreground">{sim.away.posture}</span> · overall{" "}
                 {teamOverall(sim.away)}
               </p>
-              <p>Ele reage ao placar a partir dos 60 minutos — antecipe a mudança de postura.</p>
+              <p>Ele reage ao placar a partir dos 35 minutos. Leia o jogo e responda.</p>
               {onRestart && (
                 <Button variant="outline" size="sm" onClick={onRestart}>
                   Sair da partida
@@ -218,7 +226,7 @@ export function MatchArena({
 
 /** IA simples do visitante: muda de postura conforme o placar após os 60'. */
 function aiAdjust(sim: MatchSim): MatchSim {
-  if (sim.minute < 60) return sim;
+  if (sim.minute < 35) return sim;
   const diff = sim.score.away - sim.score.home;
   const posture: MatchPosture = diff < 0 ? "ofensiva" : diff > 0 ? "retranca" : sim.away.posture;
   if (posture === sim.away.posture) return sim;

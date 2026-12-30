@@ -1,3 +1,5 @@
+import { loadPosture, POSTURES } from "@/utils/coach";
+import { FORMATIONS_LIST } from "@/utils/formations";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -95,10 +97,24 @@ function MatchDashboard() {
           id: "club",
           name: identity?.name ?? "Meu Clube",
           badge: identity?.name?.slice(0, 2).toUpperCase() ?? "MC",
-          posture: "ofensiva",
+          posture: loadPosture(),
         })
       : fallback;
-    return { home, away };
+    // cada adversário chega com um plano e um nível diferentes
+    const pickOne = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)]!;
+    const boost = Math.floor(Math.random() * 15) + 5;
+    const rival: MatchTeam = {
+      ...away,
+      posture: pickOne(POSTURES),
+      formation: pickOne(FORMATIONS_LIST),
+      starters: away.starters.map((p) => ({
+        ...p,
+        finishing: Math.min(99, p.finishing + boost),
+        passing: Math.min(99, p.passing + boost),
+        defending: Math.min(99, p.defending + boost),
+      })),
+    };
+    return { home, away: rival };
   }, [club, identity]);
 
   const launch = useCallback(

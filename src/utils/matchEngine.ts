@@ -12,6 +12,7 @@
  * Abaixo de 50 os atributos sofrem debuff proporcional (até -20%).
  */
 
+import { matchupChance } from "./coach";
 import { getFormation } from "./formations";
 import { getRole, roleMod, type PlayerRoleId } from "./playerRoles";
 import {
@@ -327,6 +328,7 @@ export function simulateMinute(sim: MatchSim): MatchSim {
       POSTURE_PACE[atkTeam.posture].own *
       POSTURE_PACE[defTeam.posture].conceded *
       formationEffects(atkTeam).chance *
+      matchupChance(atkTeam, defTeam) *
       (key === "home" ? HOME_CHANCE : 1) *
       (counter > 0 ? 1.2 : 1) *
       synergy.chance *

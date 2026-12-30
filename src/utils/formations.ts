@@ -179,3 +179,5 @@ export function positionFit(slot: MatchPositionGroup, player: MatchPositionGroup
 
 /** Multiplicador aplicado ao overall exibido quando o jogador está fora de posição. */
 export const FIT_PENALTY: Record<FitLevel, number> = { ok: 1, adaptado: 0.92, ruim: 0.78 };
+
+export const FORMATIONS_LIST: FormationId[] = ["4-4-2", "4-3-3", "4-2-3-1", "3-5-2", "5-3-2", "5-4-1", "4-1-4-1"];

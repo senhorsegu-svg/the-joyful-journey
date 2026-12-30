@@ -1,3 +1,4 @@
+import { TacticCard } from "@/components/game/TacticCard";
 import { createFileRoute, Link } from "@tanstack/react-router";
 
 import { ClubBadge } from "@/components/club/ClubBadge";
@@ -230,62 +231,7 @@ function ClubPage() {
               </CardContent>
             </Card>
 
-            <Card className="rounded-lg shadow-none">
-              <CardHeader>
-                <CardTitle>Tática</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="space-y-2">
-                  <Label>Postura</Label>
-                  <Select
-                    value={club.tactic.posture}
-                    onValueChange={(v) => updateTactic({ posture: v as Posture })}
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {POSTURES.map((p) => (
-                        <SelectItem key={p.value} value={p.value}>
-                          {p.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2">
-                  <Label>Formação</Label>
-                  <Select
-                    value={club.tactic.formation}
-                    onValueChange={(v) => updateTactic({ formation: v as Tactic["formation"] })}
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {(["4-4-2", "4-3-3", "5-3-2", "3-5-2"] as const).map((f) => (
-                        <SelectItem key={f} value={f}>
-                          {f}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2">
-                  <Label>Intensidade: {club.tactic.intensity}</Label>
-                  <Slider
-                    min={1}
-                    max={10}
-                    step={1}
-                    value={[club.tactic.intensity]}
-                    onValueChange={([v]) => updateTactic({ intensity: v ?? 6 })}
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    Intensidade alta aumenta pressão e desgaste do elenco.
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
+            <TacticCard />
           </aside>
         </div>
       </div>
