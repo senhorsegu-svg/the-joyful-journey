@@ -1,8 +1,15 @@
+import { Avatar, frameFor } from "@/components/art/PlayerArt";
 import { useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { playerOverall, shirtNumber, shortName } from "@/utils/clubTactics";
 import { FIT_PENALTY, positionFit, type Formation, type FormationSlot } from "@/utils/formations";
@@ -53,18 +60,18 @@ export function FormationPitch({
   return (
     <div className="space-y-3">
       <div
-        className="relative aspect-[3/4] w-full overflow-hidden rounded-2xl border border-emerald-500/30 shadow-[0_0_60px_-24px_hsl(var(--primary))]"
+        className="relative aspect-[3/4] w-full overflow-hidden rounded-2xl border border-primary/40 shadow-[0_0_60px_-24px_hsl(var(--primary))]"
         style={{
           background:
-            "repeating-linear-gradient(180deg, #0d2a20 0 8.33%, #0f3327 8.33% 16.66%)",
+            "radial-gradient(circle at 50% 0%, rgba(157,77,255,0.45), transparent 55%), repeating-linear-gradient(180deg, #121a45 0 8.33%, #0d1336 8.33% 16.66%)",
         }}
       >
         {/* linhas do campo */}
-        <div className="pointer-events-none absolute inset-3 rounded-lg border border-emerald-300/30" />
-        <div className="pointer-events-none absolute left-3 right-3 top-1/2 h-px bg-emerald-300/30" />
-        <div className="pointer-events-none absolute left-1/2 top-1/2 h-[18%] w-[18%] -translate-x-1/2 -translate-y-1/2 rounded-full border border-emerald-300/30" />
-        <div className="pointer-events-none absolute bottom-3 left-1/2 h-[16%] w-[44%] -translate-x-1/2 border border-emerald-300/30" />
-        <div className="pointer-events-none absolute top-3 left-1/2 h-[16%] w-[44%] -translate-x-1/2 border border-emerald-300/30" />
+        <div className="pointer-events-none absolute inset-3 rounded-lg border border-[#c7a2ff]/30" />
+        <div className="pointer-events-none absolute left-3 right-3 top-1/2 h-px bg-[#c7a2ff]/30" />
+        <div className="pointer-events-none absolute left-1/2 top-1/2 h-[18%] w-[18%] -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#c7a2ff]/30" />
+        <div className="pointer-events-none absolute bottom-3 left-1/2 h-[16%] w-[44%] -translate-x-1/2 border border-[#c7a2ff]/30" />
+        <div className="pointer-events-none absolute top-3 left-1/2 h-[16%] w-[44%] -translate-x-1/2 border border-[#c7a2ff]/30" />
 
         {formation.slots.map((slot, i) => {
           const player = slotPlayer(i);
@@ -95,7 +102,8 @@ export function FormationPitch({
 
       <p className="text-xs text-muted-foreground">
         Clique em dois titulares para trocar de posição (ou arraste um sobre o outro). Use o botão{" "}
-        <span className="font-medium text-foreground">↔</span> no token para substituir por um reserva.
+        <span className="font-medium text-foreground">↔</span> no token para substituir por um
+        reserva.
       </p>
 
       <SubstituteDialog
@@ -154,37 +162,50 @@ function PlayerToken({
         if (!Number.isNaN(from)) onDropToken(from);
       }}
     >
-      <div className={cn("flex w-[74px] flex-col items-center gap-1 transition-opacity", dimmed && "opacity-55")}>
+      <div
+        className={cn(
+          "flex w-[70px] flex-col items-center gap-1 transition-opacity",
+          dimmed && "opacity-55",
+        )}
+      >
         <button
           type="button"
           onClick={onClick}
           className={cn(
-            "relative flex h-11 w-11 items-center justify-center rounded-full border-2 bg-slate-950/85 text-sm font-bold text-emerald-50 shadow-lg transition-transform hover:scale-105",
-            fit === "ok" && "border-emerald-400/80",
-            fit === "adaptado" && "border-amber-400",
-            fit === "ruim" && "border-red-500",
-            selected && "ring-2 ring-primary ring-offset-2 ring-offset-emerald-950",
+            "w-[62px] rounded-lg bg-gradient-to-b p-[2px] shadow-[0_0_18px_rgba(157,77,255,0.45)] transition-transform hover:scale-110",
+            frameFor(overall),
+            selected && "ring-2 ring-white",
           )}
           title={`${player.name} · ${slot.tag} · ${role.label}${fit !== "ok" ? " · fora de posição" : ""}`}
+          aria-label={`${number} ${player.name}, força ${overall}, ${slot.tag}`}
         >
-          {number}
-          <span className="absolute -bottom-1 -right-1 rounded bg-primary px-1 text-[9px] font-bold leading-tight text-primary-foreground">
-            {overall}
+          <span className="relative block rounded-[6px] bg-[#0b0f26] pb-0.5">
+            <span className="absolute left-1 top-0 font-display text-[13px] font-black text-white">
+              {overall}
+            </span>
+            <Avatar id={player.id} className="mx-auto h-10 w-10 translate-x-1" />
+            <span className="block truncate px-0.5 text-[10px] font-bold uppercase leading-tight text-white">
+              {shortName(player.name)}
+            </span>
+            <span
+              className={cn(
+                "block text-[9px] leading-tight",
+                fit === "ok"
+                  ? "text-[#c7a2ff]"
+                  : fit === "adaptado"
+                    ? "text-amber-300"
+                    : "text-red-400",
+              )}
+            >
+              {slot.tag} · {role.abbr}
+            </span>
           </span>
         </button>
-        <div className="w-full rounded bg-slate-950/80 px-1 py-0.5 text-center">
-          <p className="truncate text-[10px] font-semibold leading-tight text-emerald-50">
-            {shortName(player.name)}
-          </p>
-          <p className="text-[9px] leading-tight text-emerald-300/90">
-            {slot.tag} · {role.abbr}
-          </p>
-        </div>
         <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={onSubstitute}
-            className="rounded bg-emerald-500/20 px-1.5 text-[10px] font-bold text-emerald-200 hover:bg-emerald-500/40"
+            className="rounded bg-primary/25 px-1.5 text-[10px] font-bold text-[#f0f4ff] hover:bg-primary/50"
             title="Substituir por reserva"
           >
             ↔
@@ -193,7 +214,7 @@ function PlayerToken({
             <button
               type="button"
               onClick={onProfile}
-              className="rounded bg-slate-800/80 px-1.5 text-[10px] font-bold text-emerald-200 hover:bg-slate-700"
+              className="rounded bg-slate-800/80 px-1.5 text-[10px] font-bold text-[#f0f4ff] hover:bg-slate-700"
               title="Ver perfil do jogador"
             >
               i
@@ -251,7 +272,10 @@ function SubstituteDialog({
                 </div>
                 <div className="flex items-center gap-2">
                   {fit !== "ok" ? (
-                    <Badge variant={fit === "ruim" ? "destructive" : "secondary"} className="text-[10px]">
+                    <Badge
+                      variant={fit === "ruim" ? "destructive" : "secondary"}
+                      className="text-[10px]"
+                    >
                       {fit === "ruim" ? "fora de posição" : "adaptado"}
                     </Badge>
                   ) : null}
@@ -260,7 +284,9 @@ function SubstituteDialog({
               </button>
             );
           })}
-          {bench.length === 0 ? <p className="text-sm text-muted-foreground">Banco vazio.</p> : null}
+          {bench.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Banco vazio.</p>
+          ) : null}
         </div>
         <Button variant="outline" onClick={() => onOpenChange(false)}>
           Cancelar
@@ -308,10 +334,18 @@ export function BenchPanel({
             {p.position ?? p.group} · {getRole(p.group, p.role).abbr} · OVR {playerOverall(p)}
           </p>
           <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted">
-            <div className="h-full rounded-full bg-emerald-500" style={{ width: `${Math.round(p.stamina)}%` }} />
+            <div
+              className="h-full rounded-full bg-emerald-500"
+              style={{ width: `${Math.round(p.stamina)}%` }}
+            />
           </div>
           {onPromote ? (
-            <Button variant="ghost" size="sm" className="mt-1 h-6 w-full text-[11px]" onClick={() => onPromote(p.id)}>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="mt-1 h-6 w-full text-[11px]"
+              onClick={() => onPromote(p.id)}
+            >
               Promover ao banco 1
             </Button>
           ) : null}

@@ -293,7 +293,7 @@ function TacticsHub() {
           </CardContent>
         </Card>
 
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,420px)_1fr]">
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] xl:grid-cols-[minmax(0,480px)_minmax(0,1fr)]">
           <Card className="border-emerald-500/20">
             <CardHeader className="pb-3">
               <div className="flex items-center justify-between gap-3">

@@ -15,6 +15,7 @@ export interface GameSave {
   log: string[];
   /** treinos já feitos; cada partida oficial libera um */
   trainingsUsed?: number;
+  packsOpened?: number;
 }
 
 let state: GameSave | null = null;
@@ -203,6 +204,7 @@ export function buyYouthPack(): { players: Player[] } | { error: string } {
   const players = openYouthPack();
   setSave((s) => ({
     ...s,
+    packsOpened: (s.packsOpened ?? 0) + 1,
     club: { ...s.club, coins: s.club.coins - PACK_COST, squad: [...s.club.squad, ...players] },
     log: [`Pacote da base: ${players.map((p) => p.name).join(", ")}.`, ...s.log].slice(0, 30),
   }));

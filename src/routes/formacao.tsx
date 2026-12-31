@@ -1,8 +1,8 @@
+import { PackOpening } from "@/components/art/PackOpening";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { GameNav } from "@/components/game/GameNav";
-import { PlayerCard } from "@/components/game/PlayerCard";
 import { Button } from "@/components/ui/button";
 import {
   RECOVERY_COST,
@@ -64,6 +64,8 @@ function AcademyPage() {
         <h1 className="font-display text-3xl font-bold">Categoria de base</h1>
         {message ? <p className="text-sm text-gold">{message}</p> : null}
 
+        {pack.length ? <PackOpening players={pack} onClose={() => setPack([])} /> : null}
+
         <section className={panel}>
           <h2 className="font-display text-lg font-bold">Pacote de jovens</h2>
           <p className="text-sm text-muted-foreground">
@@ -83,13 +85,6 @@ function AcademyPage() {
           >
             Abrir pacote ({fmt(PACK_COST)})
           </Button>
-          {pack.length ? (
-            <div className="grid gap-3 sm:grid-cols-3">
-              {pack.map((p) => (
-                <PlayerCard key={p.id} player={p} />
-              ))}
-            </div>
-          ) : null}
         </section>
 
         <section className={panel}>

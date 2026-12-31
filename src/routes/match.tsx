@@ -1,3 +1,4 @@
+import { MatchLoading } from "@/components/art/MatchLoading";
 import type { MatchPlayer } from "@/utils/matchEngine";
 import { loadPosture, POSTURES } from "@/utils/coach";
 import { FORMATIONS_LIST } from "@/utils/formations";
@@ -141,8 +142,12 @@ function MatchDashboard() {
     [buildTeams, mode],
   );
 
+  const [loading, setLoading] = useState(false);
+  const endLoading = useCallback(() => setLoading(false), []);
+
   const start = () => {
     if (mode === "simulation") {
+      setLoading(true);
       launch(0);
       return;
     }
@@ -153,6 +158,7 @@ function MatchDashboard() {
     const label = mode === "x1" ? `Aposta X1 de ${cost} moedas` : "Inscrição em partida oficial";
     const res = spendCoins(cost, mode === "x1" ? "X1_STAKE" : "OFFICIAL_ENTRY", label);
     if ("error" in res) return;
+    setLoading(true);
     launch(cost);
   };
 
@@ -181,6 +187,7 @@ function MatchDashboard() {
     <main className="min-h-screen bg-background">
       <div className="mx-auto max-w-6xl space-y-6 px-4 py-4 md:px-8 md:py-8">
         <GameNav />
+        {loading ? <MatchLoading onDone={endLoading} /> : null}
         {!live ? (
           <header className="space-y-1">
             <h1 className="text-2xl font-bold text-foreground">Arena de partidas</h1>

@@ -1,5 +1,5 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Gamepad2, Play, Shield, Sprout, Swords, Users } from "lucide-react";
+import { Gamepad2, Play, Shield, Sprout, Swords, Users, UserRound } from "lucide-react";
 
 import { ClubBadge } from "@/components/club/ClubBadge";
 import { ClubSettingsModal } from "@/components/club/ClubSettingsModal";
@@ -13,6 +13,7 @@ const LINKS = [
   { to: "/taticas", label: "Tática", icon: Swords },
   { to: "/formacao", label: "Base", icon: Sprout },
   { to: "/match", label: "Jogar", icon: Play },
+  { to: "/perfil", label: "Perfil", icon: UserRound },
 ] as const;
 
 const FONTS =
@@ -63,7 +64,7 @@ export function GameNav() {
       <nav
         data-game-nav
         aria-label="Menu do jogo"
-        className="!m-0 fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] lg:inset-y-0 lg:right-auto lg:flex lg:w-48 lg:flex-col lg:gap-1 lg:border-r lg:border-t-0 lg:p-3 lg:pt-6"
+        className="!m-0 fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] lg:inset-y-0 lg:right-auto lg:flex lg:w-48 lg:flex-col lg:gap-1 lg:border-r lg:border-t-0 lg:p-3 lg:pt-6"
       >
         {LINKS.map(({ to, label, icon: Icon }) => (
           <Link
