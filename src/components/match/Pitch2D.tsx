@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { EventPlay } from "@/utils/matchEngine";
 import { drawBall3D, drawPitch3D, drawPlayer3D } from "./view3d";
 import type { Anim, CameraView } from "./stadium3d";
+import { advanceFlow, newFlow, startAttack } from "./flow";
 import { lastChance } from "./lastChance";
 
 import type { MatchPlayer, MatchSim, MatchTeam } from "@/utils/matchEngine";
@@ -119,136 +120,6 @@ function ax(side: "home" | "away", advance: number) {
  * Monta a sequência de fases da jogada: saída de bola -> progressão -> desfecho.
  * O desfecho depende do resultado calculado pelo match engine.
  */
-function buildPlay(
-  eventId: string,
-  side: "home" | "away",
-  outcome: Play["outcome"],
-  move?: EventPlay,
-): Play {
-  const chain = move?.chain ?? [];
-  // o mandante ataca para a direita: a esquerda dele é o alto do campo
-  const flip = (v: number) => (side === "home" ? v : 1 - v);
-  const wing =
-    move?.channel === "centro" ? undefined : flip(move?.channel === "esquerda" ? 0.12 : 0.88);
-  const last = chain.length - 1;
-  const steps: Step[] = chain.map((actor, i) => {
-    const t = last ? i / last : 1;
-    const from = move?.long ? 0.18 : 0.24;
-    const receivesWide = wing !== undefined && i === last - 1;
-    return {
-      kind: "pass",
-      tx: ax(side, i === last ? 0.84 : receivesWide ? 0.76 : lerp(from, 0.68, t)),
-      ty: receivesWide ? wing : i === last ? rand(0.4, 0.6) : rand(0.3, 0.7),
-      speed: move?.long && i === last ? 0.75 : 0.55,
-      dwell: 260,
-      phase: i === 0 ? "buildup" : i === last ? "progression" : "progression",
-      side,
-      actor,
-    };
-  });
-
-  const goalY = rand(0.36, 0.64);
-  if (outcome === "gol") {
-    steps.push({
-      kind: "shot",
-      actor: chain[last],
-      tx: ax(side, 0.99),
-      ty: goalY,
-      speed: 1.3,
-      dwell: 900,
-      phase: "climax",
-      side,
-    });
-    steps.push({
-      kind: "reset",
-      tx: 0.5,
-      ty: 0.5,
-      speed: 0.7,
-      dwell: 250,
-      phase: "transition",
-      side,
-    });
-  } else if (outcome === "defesa") {
-    steps.push({
-      kind: "shot",
-      tx: ax(side, 0.94),
-      ty: goalY,
-      speed: 1.2,
-      dwell: 320,
-      phase: "climax",
-      side,
-    });
-    steps.push({
-      kind: "clear",
-      tx: ax(side, 0.45),
-      ty: rand(0.15, 0.85),
-      speed: 1.8,
-      dwell: 200,
-      phase: "transition",
-      side: side === "home" ? "away" : "home",
-    });
-  } else if (outcome === "fora") {
-    steps.push({
-      kind: "shot",
-      tx: ax(side, 1.02),
-      ty: rand(0.08, 0.92),
-      speed: 1.2,
-      dwell: 350,
-      phase: "climax",
-      side,
-    });
-    steps.push({
-      kind: "reset",
-      tx: ax(side, 0.06),
-      ty: 0.5,
-      speed: 1.6,
-      dwell: 250,
-      phase: "transition",
-      side: side === "home" ? "away" : "home",
-    });
-  } else {
-    // desarme: o zagueiro rouba no ponto exato e sai o contra-ataque
-    const other = side === "home" ? "away" : ("home" as const);
-    steps.push({
-      kind: "carry",
-      tx: ax(side, 0.82),
-      ty: rand(0.3, 0.7),
-      speed: 1.0,
-      dwell: 250,
-      phase: "climax",
-      side,
-    });
-    steps.push({
-      kind: "pass",
-      tx: ax(other, 0.4),
-      ty: rand(0.2, 0.8),
-      speed: 1.6,
-      dwell: 140,
-      phase: "transition",
-      side: other,
-    });
-    steps.push({
-      kind: "carry",
-      tx: ax(other, 0.6),
-      ty: rand(0.3, 0.7),
-      speed: 1.0,
-      dwell: 200,
-      phase: "transition",
-      side: other,
-    });
-  }
-
-  return {
-    eventId,
-    side,
-    outcome,
-    defenderId: move?.defenderId,
-    steps,
-    idx: 0,
-    arrivedAt: null,
-    celebrateUntil: 0,
-  };
-}
 
 function drawPitch(ctx: CanvasRenderingContext2D, w: number, h: number) {
   ctx.fillStyle = "#186b3a";
@@ -375,8 +246,8 @@ export function Pitch2D({
     };
   }, []);
   const playRef = useRef<Play | null>(null);
+  const flowRef = useRef(newFlow());
   const lastEventRef = useRef<string>("");
-  const idleRef = useRef({ tx: 0.5, ty: 0.5, side: "home" as "home" | "away", nextAt: 0 });
   const lastFrameRef = useRef(0);
 
   useEffect(() => {
@@ -419,12 +290,13 @@ export function Pitch2D({
         : 0.016;
       lastFrameRef.current = time;
 
-      // ---- dispara uma nova jogada quando o engine gera um lance ----
+      // ---- um lance novo do motor entra na posse em andamento ----
+      const flow = flowRef.current;
       const last = lastChance(current);
       if (last && last.id !== lastEventRef.current) {
         lastEventRef.current = last.id;
         if (last.side !== "neutral") {
-          const outcome: Play["outcome"] =
+          const outcome =
             last.kind === "gol"
               ? "gol"
               : last.kind === "defesa"
@@ -432,84 +304,76 @@ export function Pitch2D({
                 : Math.random() < 0.6
                   ? "desarme"
                   : "fora";
-          playRef.current = buildPlay(last.id, last.side, outcome, last.play);
+          // o mandante ataca para a direita: a esquerda dele é o alto do campo
+          const flip = (v: number) => (last.side === "home" ? v : 1 - v);
+          const channel = last.play?.channel ?? "centro";
+          startAttack(flow, {
+            eventId: last.id,
+            side: last.side,
+            outcome,
+            chain: last.play?.chain ?? [],
+            wing: channel === "centro" ? undefined : flip(channel === "esquerda" ? 0.12 : 0.88),
+            defenderId: last.play?.defenderId,
+          });
         }
       }
 
-      // ---- avança a máquina de estados da jogada ----
-      const play = playRef.current;
-      let phase: Step["phase"] = "transition";
-      let possession: "home" | "away";
-      let target = { x: 0.5, y: 0.5 };
-      let speed = 0.9;
-      let celebrating = false;
+      // ---- posse contínua ----
+      const attack = flow.attack;
+      const { resolved, flight } = advanceFlow(
+        flow,
+        dotsRef.current,
+        current,
+        current.finished && !attack ? 0 : dt * pace,
+      );
+      ballRef.current.x = flow.x;
+      ballRef.current.y = flow.y;
+      if (resolved) {
+        onResolve?.(resolved.eventId);
+        if (resolved.goalBy) celebrateRef.current = { side: resolved.goalBy, until: time + 2800 };
+      }
+      const celebrating = time < celebrateRef.current.until;
 
-      if (play) {
-        const step = play.steps[play.idx]!;
-        phase = step.phase;
-        possession = step.side;
-        target = { x: step.tx, y: step.ty };
-        speed = step.speed;
-        celebrating = play.outcome === "gol" && step.kind === "shot" && play.arrivedAt !== null;
-
-        const dx = target.x - ballRef.current.x;
-        const dy = target.y - ballRef.current.y;
-        const dist = Math.hypot(dx, dy);
-        if (dist < 0.012) {
-          if (play.arrivedAt === null) play.arrivedAt = time;
-          // o placar só muda quando a bola chega ao desfecho
-          if (step.phase === "climax") {
-            onResolve?.(play.eventId);
-            if (
-              step.kind === "shot" &&
-              play.outcome === "gol" &&
-              bounceRef.current.key !== play.eventId
-            ) {
-              celebrateRef.current = { side: play.side, until: time + 3200 };
-              bounceRef.current = { key: play.eventId, at: time };
-            }
-          }
-          if (time - play.arrivedAt >= step.dwell / pace) {
-            if (play.idx + 1 < play.steps.length) {
-              play.idx += 1;
-              play.arrivedAt = null;
-            } else {
-              playRef.current = null;
-              idleRef.current.nextAt = 0;
-            }
-          }
-        } else {
-          const move = Math.min(dist, speed * pace * dt);
-          // desaceleração nos passes / velocidade constante nos chutes
-          const ease = step.kind === "shot" ? 1 : clamp(dist * 6, 0.35, 1);
-          ballRef.current.x += (dx / dist) * move * ease;
-          ballRef.current.y += (dy / dist) * move * ease;
-        }
-      } else {
-        // ---- fluxo neutro: trocas de passe curtas no meio-campo ----
-        possession =
-          current.ballZone === "away-third"
-            ? "home"
-            : current.ballZone === "home-third"
-              ? "away"
-              : idleRef.current.side;
-        if (time >= idleRef.current.nextAt) {
-          idleRef.current = {
+      // descreve o momento para o posicionamento e os gestos
+      const receiver = dotsRef.current.find(
+        (d) => `${d.side}:${d.id}` === (flight ? flight.to : flow.owner),
+      );
+      const possession: "home" | "away" = attack?.side ?? receiver?.side ?? "home";
+      const forward = possession === "home" ? flow.x : 1 - flow.x;
+      const phase: Step["phase"] =
+        flight?.shot || (attack && forward > 0.7)
+          ? "climax"
+          : attack
+            ? "progression"
+            : forward < 0.45
+              ? "buildup"
+              : "transition";
+      const moment: Step | undefined = receiver && {
+        kind: flight ? (flight.shot ? "shot" : "pass") : "carry",
+        tx: flight
+          ? flight.tx
+          : clamp(receiver.x + (possession === "home" ? 0.05 : -0.05), 0.04, 0.96),
+        ty: flight ? flight.ty : receiver.y,
+        speed: 0,
+        dwell: 0,
+        phase,
+        side: receiver.side,
+        actor: receiver.id,
+      };
+      const running = attack ?? (flight?.shot ? playRef.current : null);
+      playRef.current = moment
+        ? {
+            eventId: flight ? `passe-${flight.n}` : "posse",
             side: possession,
-            tx: clamp(ax(possession, rand(0.3, 0.62)), 0.1, 0.9),
-            ty: rand(0.2, 0.8),
-            nextAt: time + rand(700, 1300),
-          };
-        }
-        target = { x: idleRef.current.tx, y: idleRef.current.ty };
-        const dx = target.x - ballRef.current.x;
-        const dy = target.y - ballRef.current.y;
-        const dist = Math.hypot(dx, dy) || 1;
-        const move = Math.min(dist, 1.0 * dt) * clamp(dist * 6, 0.3, 1);
-        ballRef.current.x += (dx / dist) * move;
-        ballRef.current.y += (dy / dist) * move;
-        phase = "buildup";
-      }
+            outcome: running?.outcome ?? "fora",
+            defenderId: running?.defenderId,
+            steps: [moment],
+            idx: 0,
+            arrivedAt: null,
+            celebrateUntil: 0,
+          }
+        : null;
+      const play = playRef.current;
 
       const ball = ballRef.current;
       // quão avançada está a bola no ataque do time com a posse (0..1)
@@ -668,7 +532,6 @@ export function Pitch2D({
         const key = step ? `${playRef.current!.eventId}:${playRef.current!.idx}` : "";
         if (flightRef.current.key !== key) flightRef.current = { key, total: left };
         const done = flightRef.current.total ? clamp(1 - left / flightRef.current.total, 0, 1) : 0;
-        const arc = step?.kind === "shot" ? 0.035 : step?.kind === "pass" ? 0.025 : 0;
         const holder = dotsRef.current.reduce<Dot | null>(
           (best, d) =>
             !best ||
@@ -702,7 +565,7 @@ export function Pitch2D({
           })),
           {
             v: ball.y,
-            draw: () => drawBall3D(ctx, w, h, ball.x, ball.y, Math.sin(done * Math.PI) * arc),
+            draw: () => drawBall3D(ctx, w, h, ball.x, ball.y, 0),
           },
         ];
         const stadium = stadiumRef.current;
@@ -713,7 +576,10 @@ export function Pitch2D({
               return {
                 ...d,
                 keeper: d.group === "GK",
-                kick: !!step && d === holder && left > 0.02,
+                kick:
+                  !!flowRef.current.flight &&
+                  flowRef.current.flight.t < 0.25 &&
+                  `${d.side}:${d.id}` === flowRef.current.flight.from,
                 anim: gesture(d, {
                   step,
                   holder: d === holder,
@@ -731,10 +597,10 @@ export function Pitch2D({
             }),
             {
               x: ball.x,
-              y: ball.y, // arco do passe e um quique curto na chegada
-              z:
-                Math.sin(done * Math.PI) * arc +
-                (done > 0.85 ? Math.abs(Math.sin(done * 40)) * arc * 0.2 : 0),
+              y: ball.y, // passe curto é rasteiro; bola longa e chute sobem
+              z: flowRef.current.flight
+                ? Math.sin(flowRef.current.flight.t * Math.PI) * flowRef.current.flight.lift
+                : 0,
             },
             { home: homeColor, away: awayColor },
           );
@@ -785,7 +651,7 @@ export function Pitch2D({
     return () => cancelAnimationFrame(raf);
   }, [homeColor, awayColor]);
 
-  const activePhase = playRef.current
+  const activePhase = flowRef.current.attack
     ? "Chance de gol em desenvolvimento"
     : "Jogo em construção no meio-campo";
 
