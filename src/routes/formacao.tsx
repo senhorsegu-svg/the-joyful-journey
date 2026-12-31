@@ -10,7 +10,6 @@ import {
   trainingsAvailable,
   trainYouth,
   recoverSquad,
-  resetSave,
   upgradeStadium,
   useGame,
 } from "@/lib/game/store";
@@ -133,16 +132,6 @@ function AcademyPage() {
             </Button>
           </div>
         </section>
-
-        <Button
-          variant="ghost"
-          className="text-destructive"
-          onClick={() => {
-            if (window.confirm("Apagar a carreira atual e começar outra?")) resetSave();
-          }}
-        >
-          Reiniciar carreira
-        </Button>
       </div>
     </main>
   );

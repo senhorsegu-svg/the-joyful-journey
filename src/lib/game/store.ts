@@ -440,3 +440,25 @@ export function settleOfficialMatch(args: {
     ].slice(0, 30),
   } as GameSave));
 }
+
+// ---------------- apoio ao salvamento na conta ----------------
+
+/** Carrega o salvamento local e devolve o clube atual (ou null se não houver um legível). */
+export async function currentSave() {
+  await initialize();
+  return state;
+}
+
+/** Substitui o clube deste navegador pelo que veio da conta, guardando o anterior no histórico. */
+export async function adoptSave(save: GameSave) {
+  await initialize();
+  state = save;
+  notify();
+  await persist();
+}
+
+/** Clube totalmente novo, para uma conta que ainda não tem um. */
+export async function startNewClub() {
+  await adoptSave(createSave());
+  return state!;
+}

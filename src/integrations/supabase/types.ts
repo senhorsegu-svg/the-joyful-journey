@@ -14,6 +14,12 @@ export type Database = {
   }
   public: {
     Tables: {
+      game_saves: {
+        Row: { user_id: string; state: Json; extras: Json; version: number; updated_at: string }
+        Insert: { user_id: string; state: Json; extras?: Json; version?: number; updated_at?: string }
+        Update: { user_id?: string; state?: Json; extras?: Json; version?: number; updated_at?: string }
+        Relationships: []
+      }
       audit_logs: {
         Row: {
           action: string
