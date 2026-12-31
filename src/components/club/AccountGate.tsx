@@ -1,9 +1,9 @@
 import type { Session } from "@supabase/supabase-js";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
+import { Landing } from "@/components/club/Landing";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { openAccountClub, syncAccountClub } from "@/lib/game/cloud";
 
@@ -56,7 +56,7 @@ export function AccountGate({ children }: { children: ReactNode }) {
     };
   }, [userId, ready]);
 
-  if (session === null) return <SignIn />;
+  if (session === null) return <Landing />;
   if (failure)
     return (
       <Screen>
@@ -101,66 +101,5 @@ function Screen({ children }: { children: ReactNode }) {
         {children}
       </div>
     </main>
-  );
-}
-
-function SignIn() {
-  const [creating, setCreating] = useState(false);
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [message, setMessage] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    setBusy(true);
-    setMessage("");
-    const { data, error } = creating
-      ? await supabase.auth.signUp({
-          email,
-          password,
-          options: { emailRedirectTo: window.location.origin },
-        })
-      : await supabase.auth.signInWithPassword({ email, password });
-    if (error) setMessage(error.message);
-    else if (!data.session) setMessage("Enviamos um e-mail. Confirme a conta e depois entre.");
-    setBusy(false);
-  };
-
-  return (
-    <Screen>
-      <h1 className="font-display text-2xl font-bold">
-        {creating ? "Criar conta" : "Entrar no clube"}
-      </h1>
-      <p className="text-muted-foreground">
-        O seu time fica salvo na conta e é o mesmo em qualquer aparelho.
-      </p>
-      <form onSubmit={submit} className="space-y-3">
-        <Input
-          type="email"
-          required
-          placeholder="E-mail"
-          aria-label="E-mail"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-        />
-        <Input
-          type="password"
-          required
-          minLength={8}
-          placeholder="Senha (mínimo 8 caracteres)"
-          aria-label="Senha"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-        />
-        <Button className="w-full" disabled={busy}>
-          {creating ? "Criar conta" : "Entrar"}
-        </Button>
-      </form>
-      {message ? <p className="text-gold">{message}</p> : null}
-      <button type="button" className="underline" onClick={() => setCreating(!creating)}>
-        {creating ? "Já tenho conta" : "Criar uma conta"}
-      </button>
-    </Screen>
   );
 }
