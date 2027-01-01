@@ -1,8 +1,9 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { Avatar, frameFor } from "@/components/art/PlayerArt";
+import { potentialLabel, salePrice } from "@/lib/game/youth";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { GameNav } from "@/components/game/GameNav";
-import { PlayerCard } from "@/components/game/PlayerCard";
 import { Button } from "@/components/ui/button";
 import { useGame } from "@/lib/game/store";
 import type { Position, Tier } from "@/lib/game/types";
@@ -45,19 +46,15 @@ function VitrinePage() {
   const totalValue = squad.reduce((sum, p) => sum + p.value, 0);
 
   return (
-    <main className="min-h-screen bg-background px-4 py-8 md:px-8">
-      <div className="mx-auto max-w-6xl">
+    <main className="stadium-bg min-h-screen bg-background px-4 py-4 md:px-8 lg:h-dvh lg:overflow-hidden">
+      <div className="mx-auto flex h-full max-w-6xl flex-col">
         <GameNav />
 
-        <header className="mb-6">
-          <p className="text-xs uppercase tracking-[0.3em] text-muted-foreground">Coleção</p>
-          <h1 className="text-3xl font-bold text-foreground md:text-4xl">Elenco</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {squad.length} atletas · valor total {totalValue.toLocaleString("pt-BR")} moedas
+        <div className="mb-3 flex flex-wrap items-center gap-3">
+          <h1 className="font-display text-2xl font-black uppercase">Elenco</h1>
+          <p className="mr-auto text-sm text-muted-foreground">
+            {squad.length} atletas · {totalValue.toLocaleString("pt-BR")} moedas
           </p>
-        </header>
-
-        <div className="mb-6 flex flex-wrap gap-4">
           <div className="flex flex-wrap gap-1">
             {POSITIONS.map((p) => (
               <Button
@@ -89,9 +86,35 @@ function VitrinePage() {
         ) : filtered.length === 0 ? (
           <p className="text-muted-foreground">Nenhum atleta com esses filtros.</p>
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <div className="grid min-h-0 flex-1 grid-cols-2 content-start gap-2 pb-20 sm:grid-cols-3 md:grid-cols-4 lg:overflow-y-auto lg:pb-2 xl:grid-cols-6">
             {filtered.map((p) => (
-              <PlayerCard key={p.id} player={p} />
+              <Link
+                key={p.id}
+                to="/jogador/$id"
+                params={{ id: p.id }}
+                className={`rounded-xl bg-gradient-to-b p-[2px] transition hover:brightness-125 ${frameFor(p.overall)}`}
+              >
+                <span className="block rounded-[10px] bg-[#0b0f26] p-2">
+                  <span className="flex items-start justify-between">
+                    <span className="font-display text-xl font-black leading-none">
+                      {p.overall}
+                      <span className="block text-[10px] text-[#c7a2ff]">{p.position}</span>
+                    </span>
+                    <Avatar id={p.id} className="h-11 w-11" />
+                    <span className="text-right text-[10px] text-muted-foreground">
+                      {p.age} anos
+                      <span className="block">{Math.round(p.stamina)}%</span>
+                    </span>
+                  </span>
+                  <span className="mt-1 block truncate text-xs font-bold uppercase">{p.name}</span>
+                  <span className="block truncate text-[10px] text-muted-foreground">
+                    Potencial {potentialLabel(p)}
+                  </span>
+                  <span className="block text-[11px] font-bold text-gold">
+                    {salePrice(p).toLocaleString("pt-BR")} moedas
+                  </span>
+                </span>
+              </Link>
             ))}
           </div>
         )}

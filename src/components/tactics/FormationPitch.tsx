@@ -65,7 +65,7 @@ export function FormationPitch({
   return (
     <div className="space-y-3">
       <div
-        className="relative mx-auto aspect-[3/4] w-full max-w-[600px] overflow-hidden rounded-2xl border border-primary/40 shadow-[0_0_60px_-24px_hsl(var(--primary))]"
+        className="relative mx-auto aspect-[3/4] w-full max-w-[600px] lg:aspect-auto lg:h-[calc(100dvh-19.5rem)] lg:min-h-[530px] overflow-hidden rounded-2xl border border-primary/40 shadow-[0_0_60px_-24px_hsl(var(--primary))]"
         style={{
           background:
             "radial-gradient(circle at 50% 0%, rgba(157,77,255,0.45), transparent 55%), repeating-linear-gradient(180deg, #121a45 0 8.33%, #0d1336 8.33% 16.66%)",

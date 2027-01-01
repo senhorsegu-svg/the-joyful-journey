@@ -151,3 +151,12 @@
   font-display: swap;
   src: url("/landing/rajdhani-latin-700.woff2") format("woff2");
 }
+
+/* fundo de estádio usado nas telas do clube */
+.stadium-bg {
+  background-image:
+    linear-gradient(rgba(6, 10, 28, 0.6), rgba(6, 10, 28, 0.88)), url("/landing/estadio.jpg");
+  background-size: cover;
+  background-position: center;
+  background-attachment: fixed;
+}

@@ -74,24 +74,7 @@ export function AccountGate({ children }: { children: ReactNode }) {
         <p>Carregando o seu clube…</p>
       </Screen>
     );
-  return (
-    <>
-      {children}
-      <div className="bg-background px-4 pb-24 text-center text-xs text-muted-foreground lg:pb-4">
-        {session.user.email} ·{" "}
-        <button
-          type="button"
-          className="underline"
-          onClick={async () => {
-            await syncAccountClub(userId).catch(() => undefined);
-            await supabase.auth.signOut();
-          }}
-        >
-          Sair da conta
-        </button>
-      </div>
-    </>
-  );
+  return <>{children}</>;
 }
 
 function Screen({ children }: { children: ReactNode }) {

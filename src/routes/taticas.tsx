@@ -282,46 +282,30 @@ function TacticsHub() {
           "linear-gradient(rgba(6,10,28,0.7), rgba(6,10,28,0.9)), url(/landing/estadio.jpg)",
       }}
     >
-      <div className="mx-auto max-w-6xl space-y-6 px-4 py-4 md:px-8 md:py-8">
+      <div className="mx-auto max-w-6xl space-y-3 px-4 py-3 md:px-8">
         <GameNav />
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div className="space-y-1">
             <h1 className="text-2xl font-bold text-foreground">Táticas &amp; Escalação</h1>
-            <p className="text-sm text-muted-foreground">
-              {identity?.name ?? "Seu clube"} · prepare formação, funções e instruções antes de
-              entrar em campo.
-            </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {outOfPosition > 0 ? (
               <Badge variant="destructive">{outOfPosition} fora de posição</Badge>
             ) : (
               <Badge variant="secondary">Escalação equilibrada</Badge>
             )}
+            <AutoTacticsBar
+              onRun={runAssistant}
+              onConfirm={confirmAssistant}
+              onUndo={undoAssistant}
+            />
             <Button onClick={saveAll} disabled={!dirty}>
               {dirty ? "Salvar tática principal" : "Tática salva"}
             </Button>
           </div>
         </header>
 
-        <Card className="border-primary/30 bg-primary/5">
-          <CardContent className="flex flex-wrap items-center justify-between gap-3 py-4">
-            <div className="space-y-1">
-              <p className="text-sm font-semibold text-foreground">Tática Automática</p>
-              <p className="text-xs text-muted-foreground">
-                O assistente analisa overall, fôlego, contrato e atributos para montar formação, 11
-                ideal, funções e instruções em um clique.
-              </p>
-            </div>
-            <AutoTacticsBar
-              onRun={runAssistant}
-              onConfirm={confirmAssistant}
-              onUndo={undoAssistant}
-            />
-          </CardContent>
-        </Card>
-
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="grid gap-4 lg:h-[calc(100dvh-11.75rem)] lg:min-h-[640px] lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)]">
           <Card className="border-primary/30 bg-card/80 backdrop-blur">
             <CardHeader className="pb-3">
               <div className="flex items-center justify-between gap-3">
@@ -342,21 +326,9 @@ function TacticsHub() {
                   </SelectContent>
                 </Select>
               </div>
-              <p className="text-[11px] text-muted-foreground">{formation.desc}</p>
+              <p className="truncate text-[11px] text-muted-foreground">{formation.desc}</p>
             </CardHeader>
             <CardContent>
-              <div className="mb-3 flex flex-wrap justify-center gap-2">
-                {(["4-4-2", "4-3-3", "4-2-3-1", "3-5-2"] as const).map((id) => (
-                  <Button
-                    key={id}
-                    size="sm"
-                    variant={setup.formation === id ? "default" : "outline"}
-                    onClick={() => changeFormation(id)}
-                  >
-                    {id}
-                  </Button>
-                ))}
-              </div>
               <FormationPitch
                 formation={formation}
                 squad={squad}
@@ -369,125 +341,128 @@ function TacticsHub() {
             </CardContent>
           </Card>
 
-          <TeamPanel
-            starters={setup.starters
-              .map((id) => squad.find((p) => p.id === id))
-              .filter((p): p is (typeof squad)[number] => !!p)}
-            formation={setup.formation}
-            name={identity?.name ?? "Meu clube"}
-          />
+          <div className="flex min-h-0 flex-col gap-3">
+            <TeamPanel
+              starters={setup.starters
+                .map((id) => squad.find((p) => p.id === id))
+                .filter((p): p is (typeof squad)[number] => !!p)}
+              formation={setup.formation}
+              name={identity?.name ?? "Meu clube"}
+            />
+            <div className="min-h-0 flex-1 overflow-y-auto pr-1 text-sm">
+              <Tabs defaultValue="funcoes">
+                <TabsList className="grid w-full grid-cols-3">
+                  <TabsTrigger value="elenco" className="text-xs">
+                    Elenco Completo
+                  </TabsTrigger>
+                  <TabsTrigger value="funcoes" className="text-xs">
+                    Funções Individuais
+                  </TabsTrigger>
+                  <TabsTrigger value="equipe" className="text-xs">
+                    Instruções da Equipe
+                  </TabsTrigger>
+                </TabsList>
 
-          <div className="space-y-6 lg:col-span-2">
-            <Tabs defaultValue="funcoes">
-              <TabsList className="grid w-full grid-cols-3">
-                <TabsTrigger value="elenco" className="text-xs">
-                  Elenco Completo
-                </TabsTrigger>
-                <TabsTrigger value="funcoes" className="text-xs">
-                  Funções Individuais
-                </TabsTrigger>
-                <TabsTrigger value="equipe" className="text-xs">
-                  Instruções da Equipe
-                </TabsTrigger>
-              </TabsList>
+                <TabsContent value="elenco" className="mt-4">
+                  <Card>
+                    <CardHeader className="pb-3">
+                      <CardTitle className="text-base">Elenco completo</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <SquadTable
+                        squad={squad}
+                        starterIds={setup.starters}
+                        contracts={contracts}
+                        onProfile={setProfileId}
+                        onCompare={setProfileId}
+                        onRenew={renew}
+                      />
+                    </CardContent>
+                  </Card>
+                </TabsContent>
 
-              <TabsContent value="elenco" className="mt-4">
-                <Card>
-                  <CardHeader className="pb-3">
-                    <CardTitle className="text-base">Elenco completo</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <SquadTable
-                      squad={squad}
-                      starterIds={setup.starters}
-                      contracts={contracts}
-                      onProfile={setProfileId}
-                      onCompare={setProfileId}
-                      onRenew={renew}
-                    />
-                  </CardContent>
-                </Card>
-              </TabsContent>
-
-              <TabsContent value="funcoes" className="mt-4">
-                <Card>
-                  <CardHeader className="pb-3">
-                    <CardTitle className="text-base">
-                      Funções individuais dos 11 titulares
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-3">
-                    {starters.map((p, i) => {
-                      const slot = formation.slots[i];
-                      const fit = slot
-                        ? positionFit(slot.group, p.group, slot.tag, p.position)
-                        : "ok";
-                      return (
-                        <div
-                          key={p.id}
-                          className="grid gap-2 rounded-lg border border-border p-3 sm:grid-cols-[1fr_minmax(0,240px)]"
-                        >
-                          <div className="min-w-0">
-                            <p className="truncate text-sm font-semibold text-foreground">
-                              #{shirtNumber(squad, p.id)} {p.name}
-                            </p>
-                            <p className="text-[11px] text-muted-foreground">
-                              Vaga {slot?.tag ?? "—"} · natural {p.position ?? p.group} · OVR{" "}
-                              {playerOverall(p)}
-                              {fit !== "ok" ? (
-                                <span
-                                  className={fit === "ruim" ? "text-destructive" : "text-amber-500"}
-                                >
-                                  {" "}
-                                  · {fit === "ruim" ? "fora de posição" : "adaptado"}
-                                </span>
-                              ) : null}
-                            </p>
+                <TabsContent value="funcoes" className="mt-4">
+                  <Card>
+                    <CardHeader className="pb-3">
+                      <CardTitle className="text-base">
+                        Funções individuais dos 11 titulares
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-3">
+                      {starters.map((p, i) => {
+                        const slot = formation.slots[i];
+                        const fit = slot
+                          ? positionFit(slot.group, p.group, slot.tag, p.position)
+                          : "ok";
+                        return (
+                          <div
+                            key={p.id}
+                            className="grid gap-2 rounded-lg border border-border p-3 sm:grid-cols-[1fr_minmax(0,240px)]"
+                          >
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-semibold text-foreground">
+                                #{shirtNumber(squad, p.id)} {p.name}
+                              </p>
+                              <p className="text-[11px] text-muted-foreground">
+                                Vaga {slot?.tag ?? "—"} · natural {p.position ?? p.group} · OVR{" "}
+                                {playerOverall(p)}
+                                {fit !== "ok" ? (
+                                  <span
+                                    className={
+                                      fit === "ruim" ? "text-destructive" : "text-amber-500"
+                                    }
+                                  >
+                                    {" "}
+                                    · {fit === "ruim" ? "fora de posição" : "adaptado"}
+                                  </span>
+                                ) : null}
+                              </p>
+                            </div>
+                            <RoleSelector
+                              player={p}
+                              slotTag={slot?.tag}
+                              onChange={(role) => changeRole(p.id, role)}
+                            />
                           </div>
-                          <RoleSelector
-                            player={p}
-                            slotTag={slot?.tag}
-                            onChange={(role) => changeRole(p.id, role)}
-                          />
-                        </div>
-                      );
-                    })}
-                  </CardContent>
-                </Card>
-              </TabsContent>
+                        );
+                      })}
+                    </CardContent>
+                  </Card>
+                </TabsContent>
 
-              <TabsContent value="equipe" className="mt-4">
-                <TeamInstructions
-                  instructions={instructions}
-                  starters={starters}
-                  onChange={(ins) => {
-                    setInstructions(ins);
-                    setDirty(true);
-                  }}
-                  onSave={(ins) => {
-                    setInstructions(ins);
-                    saveInstructions(ins);
-                  }}
-                />
-              </TabsContent>
-            </Tabs>
+                <TabsContent value="equipe" className="mt-4">
+                  <TeamInstructions
+                    instructions={instructions}
+                    starters={starters}
+                    onChange={(ins) => {
+                      setInstructions(ins);
+                      setDirty(true);
+                    }}
+                    onSave={(ins) => {
+                      setInstructions(ins);
+                      saveInstructions(ins);
+                    }}
+                  />
+                </TabsContent>
+              </Tabs>
 
-            <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-base">Banco de reservas</CardTitle>
-                <Label className="text-[11px] font-normal text-muted-foreground">
-                  Os 7 primeiros ficam disponíveis para substituição na partida.
-                </Label>
-              </CardHeader>
-              <CardContent>
-                <BenchPanel
-                  bench={benchPlayers}
-                  squad={squad}
-                  onPromote={promote}
-                  onProfile={setProfileId}
-                />
-              </CardContent>
-            </Card>
+              <Card>
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-base">Banco de reservas</CardTitle>
+                  <Label className="text-[11px] font-normal text-muted-foreground">
+                    Os 7 primeiros ficam disponíveis para substituição na partida.
+                  </Label>
+                </CardHeader>
+                <CardContent>
+                  <BenchPanel
+                    bench={benchPlayers}
+                    squad={squad}
+                    onPromote={promote}
+                    onProfile={setProfileId}
+                  />
+                </CardContent>
+              </Card>
+            </div>
           </div>
         </div>
       </div>

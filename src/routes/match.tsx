@@ -199,25 +199,32 @@ function MatchDashboard() {
   );
 
   return (
-    <main className="min-h-screen bg-background">
-      <div className="mx-auto max-w-6xl space-y-6 px-4 py-4 md:px-8 md:py-8">
+    <main className={`min-h-screen bg-background ${live ? "" : "stadium-bg"}`}>
+      <div className="mx-auto max-w-6xl space-y-4 px-4 py-4 md:px-8">
         <GameNav />
         {loading ? <MatchLoading onDone={endLoading} /> : null}
         {!live ? (
-          <header className="space-y-1">
-            <h1 className="text-2xl font-bold text-foreground">Arena de partidas</h1>
-            <p className="text-sm text-muted-foreground">
-              Mesma jogabilidade nos três modos: radar 2D, funções individuais, substituições e
-              narração ao vivo.
+          <header className="flex flex-wrap items-center gap-4 rounded-xl border border-primary/30 bg-card/85 p-4 backdrop-blur">
+            <span className="grid h-14 w-14 place-items-center rounded-lg border border-gold/50 bg-gold/10 text-2xl">
+              🏟️
+            </span>
+            <div className="mr-auto">
+              <h1 className="font-display text-2xl font-black uppercase">Arena de partidas</h1>
+              <p className="text-sm text-muted-foreground">
+                Escolha o desafio e comande o time do banco
+              </p>
+            </div>
+            <p className="font-display text-xl font-black text-gold">
+              🪙 {balance.toLocaleString("pt-BR")}
             </p>
           </header>
         ) : null}
 
         {!live ? (
-          <>
-            <Card>
+          <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_400px]">
+            <Card className="border-primary/30 bg-card/85 backdrop-blur">
               <CardHeader>
-                <CardTitle>Escolha o modo</CardTitle>
+                <CardTitle className="font-display uppercase">Escolha o modo</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="grid gap-3 md:grid-cols-3">
@@ -230,14 +237,15 @@ function MatchDashboard() {
                         key={key}
                         type="button"
                         onClick={() => navigate({ to: "/match", search: { mode: key } })}
-                        className={`rounded-lg border p-4 text-left transition ${
+                        className={`min-h-44 rounded-xl border border-l-4 p-5 text-left transition hover:-translate-y-0.5 ${
                           mode === key
-                            ? "border-primary bg-primary/5"
-                            : "border-border hover:border-primary/50"
+                            ? "border-primary border-l-gold bg-primary/20 shadow-[0_0_30px_rgba(157,77,255,0.35)]"
+                            : "border-border bg-background/60 hover:border-primary/60"
                         }`}
                       >
-                        <p className="font-semibold text-foreground">
-                          {info.emoji} {info.label}
+                        <span className="block text-3xl">{info.emoji}</span>
+                        <p className="mt-2 font-display text-lg font-bold uppercase text-foreground">
+                          {info.label}
                         </p>
                         <p className="mt-1 text-xs text-muted-foreground">{info.description}</p>
                         <Badge variant="outline" className="mt-3 text-xs">
@@ -265,7 +273,10 @@ function MatchDashboard() {
                 ) : null}
 
                 <div className="flex flex-wrap items-center gap-3">
-                  <Button onClick={start}>
+                  <Button
+                    onClick={start}
+                    className="h-12 bg-gradient-to-b from-[#ffb31f] to-[#d98200] px-10 font-display font-black uppercase text-[#1c1200] shadow-[0_0_30px_rgba(255,170,20,0.4)] hover:brightness-110"
+                  >
                     {mode === "simulation" ? "Iniciar treino livre" : "Iniciar partida"}
                   </Button>
                   <Button variant="outline" asChild>
@@ -276,7 +287,7 @@ function MatchDashboard() {
               </CardContent>
             </Card>
 
-            <div className="max-w-2xl">
+            <div className="max-w-2xl xl:max-h-[calc(100dvh-14rem)] xl:overflow-y-auto">
               <TeamInstructions
                 instructions={instructions}
                 starters={previewSquad}
@@ -284,7 +295,7 @@ function MatchDashboard() {
                 onSave={saveInstructions}
               />
             </div>
-          </>
+          </div>
         ) : (
           <MatchArena
             key={`${mode}-${live.stake}`}

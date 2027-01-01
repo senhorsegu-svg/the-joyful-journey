@@ -1,3 +1,4 @@
+import { Avatar } from "@/components/art/PlayerArt";
 import { PackOpening } from "@/components/art/PackOpening";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
@@ -57,76 +58,119 @@ function AcademyPage() {
   const fmt = (n: number) => n.toLocaleString("pt-BR");
   const panel = "space-y-3 rounded-lg border border-border bg-card p-4";
 
-  return (
-    <main className="min-h-screen bg-background px-4 py-4 md:px-8 md:py-8">
-      <div className="mx-auto max-w-5xl space-y-4">
-        <GameNav />
-        <h1 className="font-display text-3xl font-bold">Categoria de base</h1>
-        {message ? <p className="text-sm text-gold">{message}</p> : null}
+  const box = "rounded-xl border border-primary/30 bg-card/85 p-4 backdrop-blur";
+  const inner = "rounded-lg border border-border border-l-4 border-l-gold bg-background/60 p-3";
 
+  return (
+    <main className="stadium-bg min-h-screen bg-background px-4 py-4 md:px-8">
+      <div className="mx-auto max-w-6xl space-y-4">
+        <GameNav />
         {pack.length ? <PackOpening players={pack} onClose={() => setPack([])} /> : null}
 
-        <section className={panel}>
-          <h2 className="font-display text-lg font-bold">Pacote de jovens</h2>
-          <p className="text-sm text-muted-foreground">
-            {PACK_SIZE} jogadores de 16 a 21 anos. Chance em cada um: 75% base (força 40–62), 20%
-            médio (63–76), 5% craque (77–92).
-          </p>
-          <Button
-            disabled={coins < PACK_COST}
-            onClick={() => {
-              const res = buyYouthPack();
-              if ("error" in res) setMessage(res.error);
-              else {
-                setPack(res.players);
-                setMessage("");
-              }
-            }}
-          >
-            Abrir pacote ({fmt(PACK_COST)})
-          </Button>
-        </section>
-
-        <section className={panel}>
-          <h2 className="font-display text-lg font-bold">Treino</h2>
-          <p className="text-sm text-muted-foreground">
-            Cada partida oficial libera um treino para até {TRAIN_SLOTS} jovens (até 25 anos).
-            Disponíveis: {trainings}.
-          </p>
-          <ul className="divide-y divide-border text-sm">
-            {group.map((p) => (
-              <li key={p.id} className="flex justify-between gap-3 py-2">
-                <span>
-                  {p.name} · {p.position} · {p.age} anos
-                </span>
-                <span className="shrink-0 tabular-nums">
-                  <b>{p.overall}</b> · potencial {potentialLabel(p)}
-                </span>
-              </li>
-            ))}
-          </ul>
-          <Button
-            disabled={!trainings || coins < TRAIN_COST || !group.length}
-            onClick={() => {
-              const res = trainYouth();
-              setMessage("error" in res ? res.error : `Evolução: ${res.report.join(", ")}`);
-            }}
-          >
-            Treinar ({fmt(TRAIN_COST)})
-          </Button>
-        </section>
-
-        <section className={panel}>
-          <h2 className="font-display text-lg font-bold">Infraestrutura</h2>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" disabled={coins < RECOVERY_COST} onClick={recoverSquad}>
-              Recuperação física ({fmt(RECOVERY_COST)})
-            </Button>
-            <Button variant="outline" disabled={coins < stadiumCost} onClick={upgradeStadium}>
-              Upgrade de estádio nível {club.stadiumLevel} ({fmt(stadiumCost)})
+        <section className={`${box} space-y-3`}>
+          <div className="flex flex-wrap items-center gap-4">
+            <span className="grid h-14 w-14 place-items-center rounded-lg border border-gold/50 bg-gold/10 text-2xl">
+              🌱
+            </span>
+            <div className="mr-auto">
+              <h1 className="font-display text-2xl font-black uppercase">Categoria de base</h1>
+              <p className="text-sm text-muted-foreground">
+                {PACK_SIZE} jovens por pacote · 75% base, 20% médio, 5% craque
+              </p>
+            </div>
+            <Button
+              disabled={coins < PACK_COST}
+              onClick={() => {
+                const res = buyYouthPack();
+                if ("error" in res) setMessage(res.error);
+                else {
+                  setPack(res.players);
+                  setMessage("");
+                }
+              }}
+              className="h-14 bg-gradient-to-b from-[#ffb31f] to-[#d98200] px-8 font-display text-base font-black uppercase text-[#1c1200] shadow-[0_0_30px_rgba(255,170,20,0.4)] hover:brightness-110"
+            >
+              🎁 Abrir pacote ({fmt(PACK_COST)})
             </Button>
           </div>
+          {message ? <p className="text-sm text-gold">{message}</p> : null}
+          <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            {[
+              ["Pacotes abertos", fmt(save.packsOpened ?? 0)],
+              ["Treinos disponíveis", fmt(trainings)],
+              ["Jovens até 21 anos", fmt(club.squad.filter((p) => p.age <= 21).length)],
+              ["Estádio", `Nível ${club.stadiumLevel}`],
+            ].map(([label, value]) => (
+              <div key={label} className={inner}>
+                <dt className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
+                  {label}
+                </dt>
+                <dd className="font-display text-2xl font-black text-primary">{value}</dd>
+              </div>
+            ))}
+          </dl>
         </section>
+
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+          <section className={`${box} space-y-3`}>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="font-display font-bold uppercase">Treino dos jovens</h2>
+                <p className="text-xs text-muted-foreground">
+                  Cada partida oficial libera um treino para até {TRAIN_SLOTS} jogadores
+                </p>
+              </div>
+              <Button
+                disabled={!trainings || coins < TRAIN_COST || !group.length}
+                onClick={() => {
+                  const res = trainYouth();
+                  setMessage("error" in res ? res.error : `Evolução: ${res.report.join(", ")}`);
+                }}
+              >
+                Treinar ({fmt(TRAIN_COST)})
+              </Button>
+            </div>
+            <ul className="space-y-2">
+              {group.map((p) => (
+                <li
+                  key={p.id}
+                  className="flex items-center gap-3 rounded-lg border border-border bg-background/60 p-2"
+                >
+                  <Avatar id={p.id} className="h-10 w-10 shrink-0 rounded-md bg-muted" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-bold">{p.name}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {p.position} · {p.age} anos · potencial {potentialLabel(p)}
+                    </span>
+                  </span>
+                  <span className="font-display text-xl font-black text-gold">{p.overall}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section className={`${box} space-y-3 self-start`}>
+            <h2 className="font-display font-bold uppercase">Infraestrutura</h2>
+            <Button
+              variant="outline"
+              className="h-auto w-full flex-col py-3"
+              disabled={coins < RECOVERY_COST}
+              onClick={recoverSquad}
+            >
+              <span className="font-bold">⚡ Recuperação física</span>
+              <span className="text-xs text-muted-foreground">{fmt(RECOVERY_COST)} moedas</span>
+            </Button>
+            <Button
+              variant="outline"
+              className="h-auto w-full flex-col py-3"
+              disabled={coins < stadiumCost}
+              onClick={upgradeStadium}
+            >
+              <span className="font-bold">🏟️ Ampliar estádio</span>
+              <span className="text-xs text-muted-foreground">{fmt(stadiumCost)} moedas</span>
+            </Button>
+          </section>
+        </div>
       </div>
     </main>
   );
