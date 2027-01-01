@@ -1,3 +1,4 @@
+import { chemistry } from "@/utils/chemistry";
 import { Avatar, frameFor } from "@/components/art/PlayerArt";
 import { useState } from "react";
 
@@ -56,11 +57,15 @@ export function FormationPitch({
   };
 
   const slotPlayer = (i: number) => byId.get(starters[i] ?? "");
+  const chem = chemistry(
+    formation.slots.map((_, i) => slotPlayer(i)).filter((p): p is MatchPlayer => !!p),
+    formation.id,
+  );
 
   return (
     <div className="space-y-3">
       <div
-        className="relative aspect-[3/4] w-full overflow-hidden rounded-2xl border border-primary/40 shadow-[0_0_60px_-24px_hsl(var(--primary))]"
+        className="relative mx-auto aspect-[3/4] w-full max-w-[600px] overflow-hidden rounded-2xl border border-primary/40 shadow-[0_0_60px_-24px_hsl(var(--primary))]"
         style={{
           background:
             "radial-gradient(circle at 50% 0%, rgba(157,77,255,0.45), transparent 55%), repeating-linear-gradient(180deg, #121a45 0 8.33%, #0d1336 8.33% 16.66%)",
@@ -72,6 +77,31 @@ export function FormationPitch({
         <div className="pointer-events-none absolute left-1/2 top-1/2 h-[18%] w-[18%] -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#c7a2ff]/30" />
         <div className="pointer-events-none absolute bottom-3 left-1/2 h-[16%] w-[44%] -translate-x-1/2 border border-[#c7a2ff]/30" />
         <div className="pointer-events-none absolute top-3 left-1/2 h-[16%] w-[44%] -translate-x-1/2 border border-[#c7a2ff]/30" />
+
+        <svg
+          aria-hidden
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+          className="pointer-events-none absolute inset-0 h-full w-full"
+        >
+          {chem.links.map(([a, b]) => {
+            const from = formation.slots[a]!;
+            const to = formation.slots[b]!;
+            const score = (chem.scores[a]! + chem.scores[b]!) / 2;
+            return (
+              <line
+                key={`${a}-${b}`}
+                x1={from.x}
+                y1={from.y}
+                x2={to.x}
+                y2={to.y}
+                stroke={score >= 8 ? "#34d399" : score >= 5 ? "#ffc86b" : "#fb7185"}
+                strokeWidth="0.5"
+                opacity="0.75"
+              />
+            );
+          })}
+        </svg>
 
         {formation.slots.map((slot, i) => {
           const player = slotPlayer(i);
@@ -164,7 +194,7 @@ function PlayerToken({
     >
       <div
         className={cn(
-          "flex w-[70px] flex-col items-center gap-1 transition-opacity",
+          "flex w-[66px] flex-col sm:w-[84px] items-center gap-1 transition-opacity",
           dimmed && "opacity-55",
         )}
       >
@@ -172,7 +202,7 @@ function PlayerToken({
           type="button"
           onClick={onClick}
           className={cn(
-            "w-[62px] rounded-lg bg-gradient-to-b p-[2px] shadow-[0_0_18px_rgba(157,77,255,0.45)] transition-transform hover:scale-110",
+            "w-[60px] sm:w-[78px] rounded-lg bg-gradient-to-b p-[2px] shadow-[0_0_18px_rgba(157,77,255,0.45)] transition-transform hover:scale-110",
             frameFor(overall),
             selected && "ring-2 ring-white",
           )}
@@ -198,6 +228,20 @@ function PlayerToken({
               )}
             >
               {slot.tag} · {role.abbr}
+            </span>
+            <span className="hidden grid-cols-3 px-1 text-[9px] tabular-nums text-white/80 sm:grid">
+              <span>
+                {player.finishing}
+                <i className="block text-[8px] not-italic text-[#9d4dff]">FIN</i>
+              </span>
+              <span>
+                {player.passing}
+                <i className="block text-[8px] not-italic text-[#9d4dff]">PAS</i>
+              </span>
+              <span>
+                {player.defending}
+                <i className="block text-[8px] not-italic text-[#9d4dff]">DEF</i>
+              </span>
             </span>
           </span>
         </button>

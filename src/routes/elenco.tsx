@@ -10,13 +10,13 @@ import type { Position, Tier } from "@/lib/game/types";
 export const Route = createFileRoute("/elenco")({
   head: () => ({
     meta: [
-      { title: "Elenco — The Joyful Journey" },
+      { title: "Elenco — O Comandante" },
       {
         name: "description",
         content:
           "Explore a vitrine de atletas tokenizados do seu clube: raridade, atributos, forma física e valor de mercado.",
       },
-      { property: "og:title", content: "Elenco — The Joyful Journey" },
+      { property: "og:title", content: "Elenco — O Comandante" },
       {
         property: "og:description",
         content: "Coleção de atletas gerados proceduralmente com raridade base, médio e craque.",

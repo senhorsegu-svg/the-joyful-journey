@@ -5,7 +5,13 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
@@ -110,11 +116,19 @@ export function TeamInstructions({
   const [tab, setTab] = useState("estrategia");
 
   const setGeneral = <K extends keyof GeneralInstructions>(key: K, value: GeneralInstructions[K]) =>
-    onChange({ ...instructions, strategy: null, general: { ...instructions.general, [key]: value } });
+    onChange({
+      ...instructions,
+      strategy: null,
+      general: { ...instructions.general, [key]: value },
+    });
   const setAttack = <K extends keyof AttackInstructions>(key: K, value: AttackInstructions[K]) =>
     onChange({ ...instructions, strategy: null, attack: { ...instructions.attack, [key]: value } });
   const setDefense = <K extends keyof DefenseInstructions>(key: K, value: DefenseInstructions[K]) =>
-    onChange({ ...instructions, strategy: null, defense: { ...instructions.defense, [key]: value } });
+    onChange({
+      ...instructions,
+      strategy: null,
+      defense: { ...instructions.defense, [key]: value },
+    });
   const setRole = (slot: SetPieceSlot, id: string) =>
     onChange({ ...instructions, roles: { ...instructions.roles, [slot]: id } });
 
@@ -131,7 +145,9 @@ export function TeamInstructions({
         <div className="flex items-center justify-between gap-2">
           <CardTitle className="text-base">Instruções da Equipe</CardTitle>
           {instructions.strategy ? (
-            <Badge variant="secondary">{STRATEGIES.find((s) => s.id === instructions.strategy)?.name}</Badge>
+            <Badge variant="secondary">
+              {STRATEGIES.find((s) => s.id === instructions.strategy)?.name}
+            </Badge>
           ) : (
             <Badge variant="outline">Personalizado</Badge>
           )}
@@ -180,10 +196,14 @@ export function TeamInstructions({
           {/* ---- Funções de equipe ---- */}
           <TabsContent value="funcoes" className="mt-4 space-y-3">
             {TEAM_ROLE_SLOTS.map((slot) => {
-              const pool = [...starters].sort((a, b) => attrOf(b, slot.attr) - attrOf(a, slot.attr));
+              const pool = [...starters].sort(
+                (a, b) => attrOf(b, slot.attr) - attrOf(a, slot.attr),
+              );
               return (
                 <div key={slot.slot} className="space-y-1.5">
-                  <Label className="text-xs uppercase tracking-wide text-muted-foreground">{slot.label}</Label>
+                  <Label className="text-xs uppercase tracking-wide text-muted-foreground">
+                    {slot.label}
+                  </Label>
                   <Select
                     value={instructions.roles[slot.slot] ?? ""}
                     onValueChange={(v) => setRole(slot.slot, v)}

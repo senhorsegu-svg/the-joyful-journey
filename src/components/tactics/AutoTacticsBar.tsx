@@ -36,7 +36,8 @@ const PRESETS: { mode: AutoMode; label: string; icon: typeof Shield }[] = [
   { mode: "ataque-total", label: "🔥 Ataque Total Rápido", icon: Flame },
 ];
 
-const costOf = (mode: AutoMode) => (mode === "ideal" ? COST_FULL_AUTO_TACTICS : COST_PRESET_TACTICS);
+const costOf = (mode: AutoMode) =>
+  mode === "ideal" ? COST_FULL_AUTO_TACTICS : COST_PRESET_TACTICS;
 
 /** Barra de ações do assistente de tática automática (pago) + relatório. */
 export function AutoTacticsBar({ onRun, onConfirm, onUndo }: Props) {
@@ -53,7 +54,12 @@ export function AutoTacticsBar({ onRun, onConfirm, onUndo }: Props) {
     if (coins < costOf(mode)) {
       toast.error("Saldo insuficiente de moedas", {
         description: "Ganhe partidas X1 ou venda atletas no mercado para recarregar.",
-        action: { label: "Ir ao X1", onClick: () => { window.location.href = "/match?mode=x1"; } },
+        action: {
+          label: "Ir ao X1",
+          onClick: () => {
+            window.location.href = "/match?mode=x1";
+          },
+        },
       });
       return;
     }
@@ -95,7 +101,9 @@ export function AutoTacticsBar({ onRun, onConfirm, onUndo }: Props) {
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-72">
-            <DropdownMenuLabel className="text-xs">Montagem automática por estilo</DropdownMenuLabel>
+            <DropdownMenuLabel className="text-xs">
+              Montagem automática por estilo
+            </DropdownMenuLabel>
             {PRESETS.map((p) => (
               <DropdownMenuItem key={p.mode} className="text-xs" onSelect={() => request(p.mode)}>
                 {p.label} (🪙 {COST_PRESET_TACTICS})
@@ -115,8 +123,8 @@ export function AutoTacticsBar({ onRun, onConfirm, onUndo }: Props) {
           <DialogHeader>
             <DialogTitle>Contratar Relatório do Auxiliar Técnico</DialogTitle>
             <DialogDescription>
-              Deseja pagar <strong>{pendingCost} Moedas</strong> para analisar o plantel e configurar a melhor
-              estratégia automaticamente?
+              Deseja pagar <strong>{pendingCost} Moedas</strong> para analisar o plantel e
+              configurar a melhor estratégia automaticamente?
             </DialogDescription>
           </DialogHeader>
           <div className="rounded-lg border border-border bg-muted/30 p-3 text-sm">
@@ -125,7 +133,8 @@ export function AutoTacticsBar({ onRun, onConfirm, onUndo }: Props) {
           </div>
           {!canAfford ? (
             <p className="text-xs text-destructive">
-              Saldo insuficiente de moedas. Ganhe partidas X1 ou venda atletas no mercado para recarregar.
+              Saldo insuficiente de moedas. Ganhe partidas X1 ou venda atletas no mercado para
+              recarregar.
             </p>
           ) : null}
           <DialogFooter className="gap-2">
@@ -144,8 +153,8 @@ export function AutoTacticsBar({ onRun, onConfirm, onUndo }: Props) {
           <DialogHeader>
             <DialogTitle>Relatório do Assistente</DialogTitle>
             <DialogDescription>
-              O plano já está aplicado em pré-visualização no campo, nas funções e nas instruções. Confirme para
-              salvar ou desfaça para voltar ao estado anterior.
+              O plano já está aplicado em pré-visualização no campo, nas funções e nas instruções.
+              Confirme para salvar ou desfaça para voltar ao estado anterior.
             </DialogDescription>
           </DialogHeader>
 
@@ -165,7 +174,8 @@ export function AutoTacticsBar({ onRun, onConfirm, onUndo }: Props) {
                 ))}
               </ul>
               <p className="text-[11px] text-muted-foreground">
-                Você continua livre para ajustar qualquer jogador, função ou instrução depois de confirmar.
+                Você continua livre para ajustar qualquer jogador, função ou instrução depois de
+                confirmar.
               </p>
             </div>
           ) : null}

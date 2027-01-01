@@ -82,7 +82,7 @@ export function Landing() {
               ⚽
             </span>
             <span>
-              JOYFUL<span className="text-[#9d4dff]">JOURNEY</span>
+              O <span className="text-[#9d4dff]">COMANDANTE</span>
             </span>
           </p>
           <nav className="hidden gap-8 md:flex">

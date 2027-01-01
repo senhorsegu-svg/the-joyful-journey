@@ -1,3 +1,4 @@
+import { TeamPanel } from "@/components/tactics/TeamPanel";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -13,7 +14,13 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getIdentity } from "@/lib/game/identity";
 import { useGame } from "@/lib/game/store";
@@ -26,15 +33,16 @@ import {
   shirtNumber,
   type ClubTacticSetup,
 } from "@/utils/clubTactics";
-import { FORMATIONS, getFormation, positionFit, tagPosition, type FormationId } from "@/utils/formations";
+import {
+  FORMATIONS,
+  getFormation,
+  positionFit,
+  tagPosition,
+  type FormationId,
+} from "@/utils/formations";
 import type { MatchPlayer } from "@/utils/matchEngine";
 import type { PlayerRoleId } from "@/utils/playerRoles";
-import {
-  loadContracts,
-  renewalCost,
-  saveContracts,
-  type ContractMap,
-} from "@/utils/playerProfile";
+import { loadContracts, renewalCost, saveContracts, type ContractMap } from "@/utils/playerProfile";
 import { generateBestTactics, type AutoMode, type AutoTacticsPlan } from "@/utils/tacticsAssistant";
 import {
   DEFAULT_INSTRUCTIONS,
@@ -54,7 +62,8 @@ export const Route = createFileRoute("/taticas")({
       { property: "og:title", content: "Táticas & Escalação — central tática do clube" },
       {
         property: "og:description",
-        content: "Campo 2D interativo com 6 formações, banco de reservas, funções individuais e instruções da equipe.",
+        content:
+          "Campo 2D interativo com 6 formações, banco de reservas, funções individuais e instruções da equipe.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -74,9 +83,12 @@ function TacticsHub() {
   const [dirty, setDirty] = useState(false);
   const [contracts, setContracts] = useState<ContractMap>({});
   const [profileId, setProfileId] = useState<string | null>(null);
-  const [snapshot, setSnapshot] = useState<
-    { squad: MatchPlayer[]; setup: ClubTacticSetup; instructions: Instructions; dirty: boolean } | null
-  >(null);
+  const [snapshot, setSnapshot] = useState<{
+    squad: MatchPlayer[];
+    setup: ClubTacticSetup;
+    instructions: Instructions;
+    dirty: boolean;
+  } | null>(null);
 
   // estado persistido é lido após a hidratação (localStorage)
   useEffect(() => {
@@ -205,7 +217,9 @@ function TacticsHub() {
     if (!setup) return null;
     const plan = generateBestTactics(squad, { mode, contracts, base: instructions });
     if (!plan) {
-      toast.error("Elenco insuficiente", { description: "São necessários pelo menos 11 jogadores." });
+      toast.error("Elenco insuficiente", {
+        description: "São necessários pelo menos 11 jogadores.",
+      });
       return null;
     }
     setSnapshot({ squad, setup, instructions, dirty });
@@ -238,12 +252,15 @@ function TacticsHub() {
     saveInstructions(instructions);
     setDirty(false);
     toast.success("Tática principal salva", {
-      description: "Formação, banco, funções e instruções serão carregados em qualquer modo de partida.",
+      description:
+        "Formação, banco, funções e instruções serão carregados em qualquer modo de partida.",
     });
   };
 
   const outOfPosition = starters.filter(
-    (p, i) => formation.slots[i] && positionFit(formation.slots[i]!.group, p.group, formation.slots[i]!.tag, p.position) !== "ok",
+    (p, i) =>
+      formation.slots[i] &&
+      positionFit(formation.slots[i]!.group, p.group, formation.slots[i]!.tag, p.position) !== "ok",
   ).length;
 
   if (!setup) {
@@ -258,14 +275,21 @@ function TacticsHub() {
   }
 
   return (
-    <main className="min-h-screen bg-background">
-      <GameNav />
-      <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 md:px-8">
+    <main
+      className="min-h-screen bg-background bg-cover bg-fixed bg-center"
+      style={{
+        backgroundImage:
+          "linear-gradient(rgba(6,10,28,0.7), rgba(6,10,28,0.9)), url(/landing/estadio.jpg)",
+      }}
+    >
+      <div className="mx-auto max-w-6xl space-y-6 px-4 py-4 md:px-8 md:py-8">
+        <GameNav />
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div className="space-y-1">
             <h1 className="text-2xl font-bold text-foreground">Táticas &amp; Escalação</h1>
             <p className="text-sm text-muted-foreground">
-              {identity?.name ?? "Seu clube"} · prepare formação, funções e instruções antes de entrar em campo.
+              {identity?.name ?? "Seu clube"} · prepare formação, funções e instruções antes de
+              entrar em campo.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -285,20 +309,27 @@ function TacticsHub() {
             <div className="space-y-1">
               <p className="text-sm font-semibold text-foreground">Tática Automática</p>
               <p className="text-xs text-muted-foreground">
-                O assistente analisa overall, fôlego, contrato e atributos para montar formação, 11 ideal, funções e
-                instruções em um clique.
+                O assistente analisa overall, fôlego, contrato e atributos para montar formação, 11
+                ideal, funções e instruções em um clique.
               </p>
             </div>
-            <AutoTacticsBar onRun={runAssistant} onConfirm={confirmAssistant} onUndo={undoAssistant} />
+            <AutoTacticsBar
+              onRun={runAssistant}
+              onConfirm={confirmAssistant}
+              onUndo={undoAssistant}
+            />
           </CardContent>
         </Card>
 
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] xl:grid-cols-[minmax(0,480px)_minmax(0,1fr)]">
-          <Card className="border-emerald-500/20">
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <Card className="border-primary/30 bg-card/80 backdrop-blur">
             <CardHeader className="pb-3">
               <div className="flex items-center justify-between gap-3">
                 <CardTitle className="text-base">Formação</CardTitle>
-                <Select value={setup.formation} onValueChange={(v) => changeFormation(v as FormationId)}>
+                <Select
+                  value={setup.formation}
+                  onValueChange={(v) => changeFormation(v as FormationId)}
+                >
                   <SelectTrigger className="h-8 w-[130px] text-xs">
                     <SelectValue />
                   </SelectTrigger>
@@ -314,6 +345,18 @@ function TacticsHub() {
               <p className="text-[11px] text-muted-foreground">{formation.desc}</p>
             </CardHeader>
             <CardContent>
+              <div className="mb-3 flex flex-wrap justify-center gap-2">
+                {(["4-4-2", "4-3-3", "4-2-3-1", "3-5-2"] as const).map((id) => (
+                  <Button
+                    key={id}
+                    size="sm"
+                    variant={setup.formation === id ? "default" : "outline"}
+                    onClick={() => changeFormation(id)}
+                  >
+                    {id}
+                  </Button>
+                ))}
+              </div>
               <FormationPitch
                 formation={formation}
                 squad={squad}
@@ -326,7 +369,15 @@ function TacticsHub() {
             </CardContent>
           </Card>
 
-          <div className="space-y-6">
+          <TeamPanel
+            starters={setup.starters
+              .map((id) => squad.find((p) => p.id === id))
+              .filter((p): p is (typeof squad)[number] => !!p)}
+            formation={setup.formation}
+            name={identity?.name ?? "Meu clube"}
+          />
+
+          <div className="space-y-6 lg:col-span-2">
             <Tabs defaultValue="funcoes">
               <TabsList className="grid w-full grid-cols-3">
                 <TabsTrigger value="elenco" className="text-xs">
@@ -361,12 +412,16 @@ function TacticsHub() {
               <TabsContent value="funcoes" className="mt-4">
                 <Card>
                   <CardHeader className="pb-3">
-                    <CardTitle className="text-base">Funções individuais dos 11 titulares</CardTitle>
+                    <CardTitle className="text-base">
+                      Funções individuais dos 11 titulares
+                    </CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-3">
                     {starters.map((p, i) => {
                       const slot = formation.slots[i];
-                      const fit = slot ? positionFit(slot.group, p.group, slot.tag, p.position) : "ok";
+                      const fit = slot
+                        ? positionFit(slot.group, p.group, slot.tag, p.position)
+                        : "ok";
                       return (
                         <div
                           key={p.id}
@@ -377,16 +432,23 @@ function TacticsHub() {
                               #{shirtNumber(squad, p.id)} {p.name}
                             </p>
                             <p className="text-[11px] text-muted-foreground">
-                              Vaga {slot?.tag ?? "—"} · natural {p.position ?? p.group} · OVR {playerOverall(p)}
+                              Vaga {slot?.tag ?? "—"} · natural {p.position ?? p.group} · OVR{" "}
+                              {playerOverall(p)}
                               {fit !== "ok" ? (
-                                <span className={fit === "ruim" ? "text-destructive" : "text-amber-500"}>
+                                <span
+                                  className={fit === "ruim" ? "text-destructive" : "text-amber-500"}
+                                >
                                   {" "}
                                   · {fit === "ruim" ? "fora de posição" : "adaptado"}
                                 </span>
                               ) : null}
                             </p>
                           </div>
-                          <RoleSelector player={p} slotTag={slot?.tag} onChange={(role) => changeRole(p.id, role)} />
+                          <RoleSelector
+                            player={p}
+                            slotTag={slot?.tag}
+                            onChange={(role) => changeRole(p.id, role)}
+                          />
                         </div>
                       );
                     })}
@@ -418,7 +480,12 @@ function TacticsHub() {
                 </Label>
               </CardHeader>
               <CardContent>
-                <BenchPanel bench={benchPlayers} squad={squad} onPromote={promote} onProfile={setProfileId} />
+                <BenchPanel
+                  bench={benchPlayers}
+                  squad={squad}
+                  onPromote={promote}
+                  onProfile={setProfileId}
+                />
               </CardContent>
             </Card>
           </div>

@@ -148,7 +148,7 @@ function addStadium(scene: THREE.Scene) {
   }
 
   // placas com marcas fictícias
-  const brands = ["JOYFUL JOURNEY", "SERRA SPORTS", "CARIRI ENERGIA", "VALE BANCO"];
+  const brands = ["O COMANDANTE", "SERRA SPORTS", "CARIRI ENERGIA", "VALE BANCO"];
   const boards = brands.map((name, i) =>
     canvasTexture(384, 48, (c) => {
       c.fillStyle = ["#1d4ed8", "#facc15", "#b91c1c", "#0f766e"][i]!;

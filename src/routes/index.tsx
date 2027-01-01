@@ -1,35 +1,23 @@
-import { TacticCard } from "@/components/game/TacticCard";
+import { Avatar } from "@/components/art/PlayerArt";
 import { createFileRoute, Link } from "@tanstack/react-router";
 
 import { ClubBadge } from "@/components/club/ClubBadge";
 import { GameNav } from "@/components/game/GameNav";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Label } from "@/components/ui/label";
-import { Progress } from "@/components/ui/progress";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Slider } from "@/components/ui/slider";
 import { sectorStrength } from "@/lib/game/engine";
 import { getIdentity } from "@/lib/game/identity";
-import type { Posture, Tactic } from "@/lib/game/types";
 import { useGame } from "@/lib/game/store";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "The Joyful Journey" },
+      { title: "O Comandante" },
       {
         name: "description",
         content:
           "Gerencie seu clube fictício: elenco procedural, táticas ao vivo, centro de formação e economia interna.",
       },
-      { property: "og:title", content: "The Joyful Journey" },
+      { property: "og:title", content: "O Comandante" },
       {
         property: "og:description",
         content: "Simulação tática minuto a minuto com elenco gerado proceduralmente.",
@@ -41,16 +29,8 @@ export const Route = createFileRoute("/")({
   component: ClubPage,
 });
 
-const POSTURES: { value: Posture; label: string }[] = [
-  { value: "retranca", label: "Retranca" },
-  { value: "contra-ataque", label: "Contra-ataque" },
-  { value: "equilibrio", label: "Equilíbrio" },
-  { value: "ofensivo", label: "Ofensivo" },
-  { value: "pressao-alta", label: "Pressão alta" },
-];
-
 function ClubPage() {
-  const [save, setSave] = useGame();
+  const [save] = useGame();
 
   if (!save) {
     return (
@@ -60,179 +40,151 @@ function ClubPage() {
     );
   }
 
-  const { club, opponent, record, log } = save;
+  const { club, record, log } = save;
   const sectors = sectorStrength(club.squad);
   const wages = club.squad.reduce((sum, p) => sum + p.salary, 0);
 
-  const updateTactic = (patch: Partial<Tactic>) =>
-    setSave((s) => ({ ...s, club: { ...s.club, tactic: { ...s.club.tactic, ...patch } } }));
-
-  const rival = sectorStrength(opponent.squad);
   const strength = (x: typeof sectors) =>
     Math.round((x.attack + x.midfield + x.defense + x.keeper) / 4);
   const stamina = Math.round(
     club.squad.reduce((sum, p) => sum + p.stamina, 0) / Math.max(1, club.squad.length),
   );
-  const teams = [
-    { team: club, value: strength(sectors) },
-    { team: opponent, value: strength(rival) },
-  ];
+  const star = [...club.squad].sort((a, b) => b.overall - a.overall)[0]!;
+  const played = record.wins + record.draws + record.losses;
+  const rate = played ? Math.round((record.wins / played) * 100) : 0;
+  const n = (v: number) => v.toLocaleString("pt-BR");
+  const box = "rounded-xl border border-primary/30 bg-card/85 backdrop-blur";
+  const inner = "rounded-lg border border-border bg-background/60 p-4";
+  const caption = "text-xs font-bold uppercase tracking-widest text-muted-foreground";
 
   return (
-    <main className="min-h-screen bg-background px-4 py-4 md:px-8 md:py-8">
-      <div className="mx-auto max-w-6xl space-y-6">
+    <main
+      className="min-h-screen bg-background bg-cover bg-fixed bg-center px-4 py-4 md:px-8 md:py-8"
+      style={{
+        backgroundImage:
+          "linear-gradient(rgba(6,10,28,0.55), rgba(6,10,28,0.85)), url(/landing/estadio.jpg)",
+      }}
+    >
+      <div className="mx-auto max-w-6xl space-y-5">
         <GameNav />
 
-        <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
-          <div className="min-w-0 space-y-4">
-            <section
-              aria-labelledby="next-match"
-              className="rounded-lg border border-border bg-card p-4"
-            >
-              <h1 id="next-match" className="font-display text-lg font-bold">
-                Próximo jogo
+        <section className={`${box} space-y-4 p-4 md:p-5`}>
+          <div className="flex items-center gap-4">
+            <span className="grid h-14 w-14 shrink-0 place-items-center rounded-lg border border-gold/50 bg-gold/10 text-2xl text-gold">
+              ♛
+            </span>
+            <div className="min-w-0">
+              <h1 className="font-display text-xl font-black uppercase md:text-2xl">
+                O Comandante
               </h1>
-              <div className="mt-2 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
-                {teams.map(({ team, value }, i) => (
-                  <div
-                    key={i}
-                    className={`flex min-w-0 flex-col items-center gap-2 text-center sm:flex-row sm:text-left ${i ? "order-3 sm:flex-row-reverse sm:text-right" : ""}`}
-                  >
-                    <ClubBadge
-                      identity={
-                        i && !team.identity
-                          ? { ...getIdentity(team), primary: "#9f1d2f", secondary: "#f8fafc" }
-                          : getIdentity(team)
-                      }
-                      size={48}
-                    />
-                    <div className="min-w-0">
-                      <p className="break-words font-display text-xl font-bold md:text-2xl">
-                        {team.name}
-                      </p>
-                      <p className="text-sm text-muted-foreground">Força {value}</p>
-                    </div>
-                  </div>
-                ))}
-                <span className="order-2 font-display text-2xl text-muted-foreground">x</span>
-              </div>
-              <div className="mt-3 flex flex-wrap justify-center gap-2">
-                <Button asChild>
-                  <Link to="/match" search={{ mode: "official" }}>
-                    Jogar partida
-                  </Link>
-                </Button>
-                <Button asChild variant="outline">
-                  <Link to="/taticas">Preparar tática</Link>
-                </Button>
-              </div>
-            </section>
-
-            <section className="rounded-lg border border-border bg-card">
-              <div className="flex items-center justify-between px-4 py-3">
-                <h2 className="font-display text-lg font-bold">Destaques do elenco</h2>
-                <Link to="/elenco" className="text-sm text-primary hover:underline">
-                  Ver elenco
-                </Link>
-              </div>
-              <table className="w-full text-sm tabular-nums">
-                <thead className="text-xs text-muted-foreground">
-                  <tr className="border-y border-border">
-                    <th className="px-4 py-2 text-left font-medium">Jogador</th>
-                    <th className="px-2 text-right font-medium">Idade</th>
-                    <th className="px-2 text-right font-medium">Força</th>
-                    <th className="px-2 text-right font-medium">Forma</th>
-                    <th className="hidden px-4 text-right font-medium sm:table-cell">Valor</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {[...club.squad]
-                    .sort((a, b) => b.overall - a.overall)
-                    .slice(0, 6)
-                    .map((p) => (
-                      <tr key={p.id} className="border-b border-border/50 last:border-0">
-                        <td className="px-4 py-2">
-                          <Link to="/jogador/$id" params={{ id: p.id }} className="hover:underline">
-                            {p.name}
-                          </Link>
-                        </td>
-                        <td className="px-2 text-right">{p.age}</td>
-                        <td className="px-2 text-right font-bold">{p.overall}</td>
-                        <td className="px-2 text-right">{Math.round(p.stamina)}%</td>
-                        <td className="hidden px-4 text-right sm:table-cell">
-                          {p.value.toLocaleString("pt-BR")}
-                        </td>
-                      </tr>
-                    ))}
-                </tbody>
-              </table>
-            </section>
-
-            <section className="rounded-lg border border-border bg-card">
-              <h2 className="px-4 py-3 font-display text-lg font-bold">Caixa de entrada</h2>
-              {log.length === 0 ? (
-                <p className="border-t border-border px-4 py-3 text-sm text-muted-foreground">
-                  Jogue a primeira partida para receber notícias do clube.
-                </p>
-              ) : (
-                <ul className="divide-y divide-border border-t border-border">
-                  {log.slice(0, 6).map((line, i) => (
-                    <li key={`${line}-${i}`} className="px-4 py-2 text-sm">
-                      {line}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
+              <p className="text-sm text-muted-foreground">
+                Monte o time, leia o adversário e decida do banco
+              </p>
+            </div>
           </div>
 
-          <aside className="space-y-4">
-            <section className="rounded-lg border border-border bg-card p-4">
-              <h2 className="font-display text-lg font-bold">Situação do clube</h2>
-              <dl className="mt-2 divide-y divide-border text-sm">
-                {[
-                  ["Campanha", `${record.wins}V ${record.draws}E ${record.losses}D`],
-                  ["Forma do elenco", `${stamina}%`],
-                  ["Folha semanal", wages.toLocaleString("pt-BR")],
-                  [
-                    "Valor do elenco",
-                    club.squad.reduce((n, p) => n + p.value, 0).toLocaleString("pt-BR"),
-                  ],
-                  ["Estádio", `Nível ${club.stadiumLevel}`],
-                ].map(([label, value]) => (
-                  <div key={label} className="flex justify-between gap-3 py-2">
-                    <dt className="text-muted-foreground">{label}</dt>
-                    <dd className="font-medium tabular-nums">{value}</dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
-            <Card className="rounded-lg shadow-none">
-              <CardHeader>
-                <CardTitle>Força por setor</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                {[
-                  ["Ataque", sectors.attack],
-                  ["Meio-campo", sectors.midfield],
-                  ["Defesa", sectors.defense],
-                  ["Goleiro", sectors.keeper],
-                ].map(([label, value]) => (
-                  <div key={label as string}>
-                    <div className="flex justify-between text-sm">
-                      <span className="text-muted-foreground">{label}</span>
-                      <span className="font-medium text-foreground">
-                        {Math.round(value as number)}
-                      </span>
-                    </div>
-                    <Progress value={value as number} />
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+            <div className={`${inner} border-l-4 border-l-gold`}>
+              <p className={caption}>Campanha</p>
+              <p className="font-display text-3xl font-black tabular-nums">
+                <span className="text-emerald-400">{record.wins}</span>-
+                <span className="text-muted-foreground">{record.draws}</span>-
+                <span className="text-rose-400">{record.losses}</span>
+              </p>
+              <p className="text-sm text-muted-foreground">V-E-D · {rate}% de vitórias</p>
+            </div>
+            <Link
+              to="/jogador/$id"
+              params={{ id: star.id }}
+              className={`${inner} flex items-center gap-3 border-l-4 border-l-gold hover:border-primary`}
+            >
+              <Avatar id={star.id} className="h-14 w-14 shrink-0 rounded-lg bg-muted" />
+              <span className="min-w-0 flex-1">
+                <span className="block text-xs font-bold uppercase text-gold">★ Estrela</span>
+                <span className="block truncate font-bold">{star.name}</span>
+                <span className="text-xs text-muted-foreground">{star.position}</span>
+              </span>
+              <span className="rounded-lg bg-gold px-3 py-2 font-display text-xl font-black text-gold-foreground">
+                {star.overall}
+              </span>
+            </Link>
+            <div className={inner}>
+              <p className={caption}>Últimas notícias</p>
+              <p className="mt-1 line-clamp-3 text-sm">{log[0] ?? "Sem partidas por enquanto."}</p>
+            </div>
+            <div className={inner}>
+              <p className={caption}>Condição do elenco</p>
+              <p className="font-display text-3xl font-black text-primary">{stamina}%</p>
+              <p className="text-sm text-muted-foreground">
+                {club.squad.length} jogadores · folha {n(wages)}
+              </p>
+            </div>
+          </div>
 
-            <TacticCard players={club.squad} />
-          </aside>
+          <div className={`${inner} flex flex-wrap items-center justify-between gap-4`}>
+            <div className="min-w-0">
+              <p className={caption}>Próximo jogo</p>
+              <p className="flex flex-wrap items-center gap-2 font-display text-lg font-bold">
+                <ClubBadge identity={getIdentity(club)} size={28} />
+                <span className="text-primary">{club.name}</span>
+                <span className="text-muted-foreground">vs</span>
+                <span>Adversário surpresa</span>
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Força do seu time: {strength(sectors)}. O rival se revela no apito inicial.
+              </p>
+            </div>
+            <Button
+              asChild
+              className="h-14 bg-gradient-to-b from-[#ffb31f] to-[#d98200] px-12 font-display text-lg font-black uppercase text-[#1c1200] shadow-[0_0_30px_rgba(255,170,20,0.4)] hover:brightness-110"
+            >
+              <Link to="/match" search={{ mode: "official" }}>
+                ▷ Jogar
+              </Link>
+            </Button>
+          </div>
+        </section>
+
+        <section className={`${box} flex flex-wrap items-center justify-between gap-4 p-4`}>
+          <div>
+            <h2 className="font-display text-lg font-bold uppercase">⚡ Partida rápida</h2>
+            <p className="text-sm text-muted-foreground">
+              Treino livre: teste táticas sem gastar moedas
+            </p>
+          </div>
+          <Button asChild className="px-10 font-display uppercase">
+            <Link to="/match" search={{ mode: "simulation" }}>
+              ▷ Treinar
+            </Link>
+          </Button>
+        </section>
+
+        <div className="grid gap-4 md:grid-cols-2">
+          {(
+            [
+              [
+                "/formacao",
+                "Pacotes da base",
+                "Três jovens por pacote, com potencial",
+                `${n(club.coins)} moedas`,
+              ],
+              ["/taticas", "Táticas e escalação", "Química, formação e instruções", "Ajustar"],
+              ["/elenco", "Elenco", "Cartas, forma e valor de venda", `${club.squad.length}`],
+              ["/perfil", "Perfil", "Estatísticas e identidade do clube", "Ver"],
+            ] as const
+          ).map(([to, title, text, tag]) => (
+            <Link
+              key={to}
+              to={to}
+              className={`${box} flex items-center justify-between gap-3 p-4 hover:border-primary`}
+            >
+              <span className="min-w-0">
+                <span className="block font-display font-bold uppercase">{title}</span>
+                <span className="text-sm text-muted-foreground">{text}</span>
+              </span>
+              <span className="shrink-0 font-bold text-gold">{tag} ›</span>
+            </Link>
+          ))}
         </div>
       </div>
     </main>

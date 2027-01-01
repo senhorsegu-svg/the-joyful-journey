@@ -1,3 +1,4 @@
+import { chemistry } from "@/utils/chemistry";
 import { MatchLoading } from "@/components/art/MatchLoading";
 import type { MatchPlayer } from "@/utils/matchEngine";
 import { loadPosture, POSTURES } from "@/utils/coach";
@@ -112,7 +113,10 @@ function MatchDashboard() {
     const level = (list: MatchPlayer[]) =>
       list.reduce((n, p) => n + p.finishing + p.passing + p.defending, 0) / (list.length * 3);
     const boost =
-      Math.round(level(home.starters) - level(away.starters)) + Math.floor(Math.random() * 13) - 5;
+      Math.round(level(home.starters) - level(away.starters)) +
+      4 /* o rival conta com um time entrosado: química baixa vira desvantagem */ +
+      Math.floor(Math.random() * 13) -
+      5;
     const rival: MatchTeam = {
       ...away,
       posture: pickOne(POSTURES),
@@ -124,7 +128,18 @@ function MatchDashboard() {
         defending: Math.max(20, Math.min(99, p.defending + boost)),
       })),
     };
-    return { home, away: rival };
+    const { bonus } = chemistry(home.starters, home.formation);
+    const up = (v: number) => Math.min(99, v + bonus);
+    const united: MatchTeam = {
+      ...home,
+      starters: home.starters.map((p) => ({
+        ...p,
+        finishing: up(p.finishing),
+        passing: up(p.passing),
+        defending: up(p.defending),
+      })),
+    };
+    return { home: united, away: rival };
   }, [club, identity]);
 
   const launch = useCallback(
