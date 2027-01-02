@@ -201,8 +201,10 @@ function MatchDashboard() {
   );
 
   return (
-    <main className={`min-h-screen bg-background ${live ? "" : "stadium-bg"}`}>
-      <div className="mx-auto max-w-6xl space-y-4 px-4 py-4 md:px-8">
+    <main className="stadium-bg min-h-screen bg-background">
+      <div
+        className={`mx-auto space-y-4 px-4 ${live ? "max-w-[1700px] py-3 lg:[&>header]:hidden" : "max-w-6xl py-4 md:px-8"}`}
+      >
         <GameNav />
         {loading ? <MatchLoading onDone={endLoading} /> : null}
         {!live ? (

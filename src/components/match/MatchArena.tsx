@@ -23,10 +23,7 @@ import { lastChance } from "./lastChance";
 import { CoachPanel } from "./CoachPanel";
 import type { PlayerRoleId } from "@/utils/playerRoles";
 import { teamOverall } from "@/utils/demoTeams";
-import {
-  saveInstructions,
-  type TeamInstructions as Instructions,
-} from "@/utils/teamInstructions";
+import { saveInstructions, type TeamInstructions as Instructions } from "@/utils/teamInstructions";
 
 const AWAY_COLOR = "#dc2626";
 
@@ -150,76 +147,77 @@ export function MatchArena({
   const badge = useMemo(() => modeBadgeLabel(mode, stake), [mode, stake]);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center gap-2">
-        <Badge variant={mode === "simulation" ? "secondary" : "default"} className="tracking-wide">
-          {badge}
-        </Badge>
-        <span className="text-xs text-muted-foreground">{info.description}</span>
-      </div>
-
-      <Scoreboard
-        sim={shown}
-        running={running}
-        speed={speed}
-        onToggle={() => setRunning((r) => !r)}
-        onSpeed={setSpeed}
-        onSkip={skipToEnd}
-        onSkipChance={skipToNextChance}
-        homeIdentity={homeIdentity}
-        homeColor={homeColor}
-        awayColor={AWAY_COLOR}
-      >
-        <Pitch2D
-          sim={sim}
+    <div className="grid gap-4 lg:h-[calc(100dvh-1.5rem)] lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="min-w-0 lg:overflow-y-auto">
+        <Scoreboard
+          sim={shown}
+          running={running}
+          speed={speed}
+          onToggle={() => setRunning((r) => !r)}
+          onSpeed={setSpeed}
+          onSkip={skipToEnd}
+          onSkipChance={skipToNextChance}
+          homeIdentity={homeIdentity}
           homeColor={homeColor}
           awayColor={AWAY_COLOR}
-          pace={speed >= 1000 ? 1 : speed >= 500 ? 1.5 : 2.5}
-          onResolve={setRevealed}
-        />
-      </Scoreboard>
+        >
+          <Pitch2D
+            sim={sim}
+            homeColor={homeColor}
+            awayColor={AWAY_COLOR}
+            pace={speed >= 1000 ? 1 : speed >= 500 ? 1.5 : 2.5}
+            onResolve={setRevealed}
+          />
+        </Scoreboard>
+      </div>
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
-        <div className="min-w-0 space-y-6">
-          <MatchLogFeed sim={shown} />
+      <div className="min-h-0 space-y-3 lg:overflow-y-auto lg:pr-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge
+            variant={mode === "simulation" ? "secondary" : "default"}
+            className="tracking-wide"
+          >
+            {badge}
+          </Badge>
+          <span className="text-xs text-muted-foreground">{info.description}</span>
         </div>
-        <div className="space-y-6">
-          <TeamInstructions
-            instructions={instructions}
-            starters={sim.home.starters}
-            onChange={onInstructions}
-            onSave={saveInstructions}
-          />
-          <CoachPanel
-            sim={shown}
-            onSub={doSub}
-            free={mode === "simulation"}
-            onFormation={(formation) =>
-              setSim((prev) => ({ ...prev, home: { ...prev.home, formation } }))
-            }
-          />
-          <LiveTacticsPanel
-            team={sim.home}
-            onPosture={setPosture}
-            onSub={doSub}
-            onRole={setRole}
-            disabled={sim.finished}
-          />
-          <Card>
-            <CardContent className="space-y-2 pt-6 text-xs text-muted-foreground">
-              <p>
-                Adversário: <span className="text-foreground">{sim.away.posture}</span> · overall{" "}
-                {teamOverall(sim.away)}
-              </p>
-              <p>Ele reage ao placar a partir dos 35 minutos. Leia o jogo e responda.</p>
-              {onRestart && (
-                <Button variant="outline" size="sm" onClick={onRestart}>
-                  Sair da partida
-                </Button>
-              )}
-            </CardContent>
-          </Card>
-        </div>
+
+        <CoachPanel
+          sim={shown}
+          onSub={doSub}
+          free={mode === "simulation"}
+          onFormation={(formation) =>
+            setSim((prev) => ({ ...prev, home: { ...prev.home, formation } }))
+          }
+        />
+        <MatchLogFeed sim={shown} />
+        <TeamInstructions
+          instructions={instructions}
+          starters={sim.home.starters}
+          onChange={onInstructions}
+          onSave={saveInstructions}
+        />
+        <LiveTacticsPanel
+          team={sim.home}
+          onPosture={setPosture}
+          onSub={doSub}
+          onRole={setRole}
+          disabled={sim.finished}
+        />
+        <Card>
+          <CardContent className="space-y-2 pt-6 text-xs text-muted-foreground">
+            <p>
+              Adversário: <span className="text-foreground">{sim.away.posture}</span> · overall{" "}
+              {teamOverall(sim.away)}
+            </p>
+            <p>Ele reage ao placar a partir dos 35 minutos. Leia o jogo e responda.</p>
+            {onRestart && (
+              <Button variant="outline" size="sm" onClick={onRestart}>
+                Sair da partida
+              </Button>
+            )}
+          </CardContent>
+        </Card>
       </div>
     </div>
   );

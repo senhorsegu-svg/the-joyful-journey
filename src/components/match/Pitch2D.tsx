@@ -718,12 +718,12 @@ export function Pitch2D({
           ref={canvasRef}
           role="img"
           aria-label="Campo com a simulação 2D da partida"
-          className="-mx-4 block w-[calc(100%+2rem)] max-w-none border-y border-border md:mx-auto md:w-full md:max-w-[max(600px,calc((100dvh_-_14rem)*16/9))] md:rounded-xl md:border-x"
+          className="-mx-4 block w-[calc(100%+2rem)] max-w-none border-y border-border md:mx-auto md:w-full md:max-w-[max(520px,calc((100dvh_-_15rem)*16/9))] md:rounded-xl md:border-x"
         />
         <canvas
           ref={glRef}
           aria-hidden
-          className={`pointer-events-none absolute inset-y-0 -left-4 h-full w-[calc(100%+2rem)] md:left-1/2 md:w-full md:max-w-[max(600px,calc((100dvh_-_14rem)*16/9))] md:-translate-x-1/2 md:rounded-xl ${three && webgl ? "" : "hidden"}`}
+          className={`pointer-events-none absolute inset-y-0 -left-4 h-full w-[calc(100%+2rem)] md:left-1/2 md:w-full md:max-w-[max(520px,calc((100dvh_-_15rem)*16/9))] md:-translate-x-1/2 md:rounded-xl ${three && webgl ? "" : "hidden"}`}
         />
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
@@ -737,7 +737,7 @@ export function Pitch2D({
           {sim.shots.away}
         </span>
       </div>
-      <p className="text-xs text-muted-foreground">{activePhase}</p>
+      <p className="sr-only">{activePhase}</p>
     </div>
   );
 }
