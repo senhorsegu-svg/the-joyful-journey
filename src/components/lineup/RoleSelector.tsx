@@ -1,3 +1,4 @@
+import { TRAIT_BONUS, traitOf } from "@/utils/traits";
 import { Badge } from "@/components/ui/badge";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -42,6 +43,7 @@ export function RoleSelector({
   // função salva incompatível com a vaga: cai na função padrão da vaga
   const current = options.some((r) => r.id === base.id) ? base : options[0]!;
   void slot;
+  const trait = player.position ? traitOf(player.position, player.id) : null;
 
   return (
     <div className="space-y-1">
@@ -52,12 +54,19 @@ export function RoleSelector({
         <SelectContent>
           {options.map((r) => (
             <SelectItem key={r.id} value={r.id} className="text-xs">
-              {r.label}
+              {r.id === trait?.id ? `★ ${r.label}` : r.label}
             </SelectItem>
           ))}
         </SelectContent>
       </Select>
       <p className="text-[10px] leading-snug text-muted-foreground">{current.description}</p>
+      {trait ? (
+        <p className={`text-[10px] font-bold ${current.id === trait.id ? "text-emerald-400" : "text-gold"}`}>
+          {current.id === trait.id
+            ? `★ Combina com a característica: +${TRAIT_BONUS} na partida`
+            : `Característica: ${trait.label}`}
+        </p>
+      ) : null}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { withTraitBonus } from "@/utils/traits";
 import { chemistry } from "@/utils/chemistry";
 import { MatchLoading } from "@/components/art/MatchLoading";
 import type { MatchPlayer } from "@/utils/matchEngine";
@@ -132,7 +133,8 @@ function MatchDashboard() {
     const up = (v: number) => Math.min(99, v + bonus);
     const united: MatchTeam = {
       ...home,
-      starters: home.starters.map((p) => ({
+      bench: home.bench.map(withTraitBonus),
+      starters: home.starters.map(withTraitBonus).map((p) => ({
         ...p,
         finishing: up(p.finishing),
         passing: up(p.passing),

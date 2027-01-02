@@ -1,3 +1,4 @@
+import { traitOf } from "@/utils/traits";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -84,6 +85,9 @@ export function PackOpening({ players, onClose }: { players: Player[]; onClose: 
                       </div>
                       <Avatar id={p.id} className="mx-auto -mt-6 h-24 w-24" />
                       <p className="truncate text-sm font-bold uppercase">{p.name}</p>
+                      <p className="truncate text-xs font-bold text-[#c7a2ff]">
+                        ★ {traitOf(p.position, p.id).label}
+                      </p>
                       <p className="text-xs text-[#f0f4ff]/65">
                         {p.age} anos · potencial {potentialLabel(p)}
                       </p>

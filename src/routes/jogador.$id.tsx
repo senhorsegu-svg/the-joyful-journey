@@ -1,3 +1,4 @@
+import { traitOf } from "@/utils/traits";
 import { potentialLabel, salePrice } from "@/lib/game/youth";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 
@@ -146,7 +147,7 @@ function PlayerPage() {
                 Salário semanal: {player.salary.toLocaleString("pt-BR")} moedas
               </p>
               <p className="text-sm text-muted-foreground">
-                Venda: {salePrice(player).toLocaleString("pt-BR")} moedas · Potencial {potentialLabel(player)}
+                Característica: {traitOf(player.position, player.id).label} · Venda: {salePrice(player).toLocaleString("pt-BR")} moedas · Potencial {potentialLabel(player)}
               </p>
               <AlertDialog>
                 <AlertDialogTrigger asChild>

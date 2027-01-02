@@ -1,3 +1,4 @@
+import { traitOf } from "@/utils/traits";
 import { Avatar, frameFor } from "@/components/art/PlayerArt";
 import { potentialLabel, salePrice } from "@/lib/game/youth";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -107,6 +108,9 @@ function VitrinePage() {
                     </span>
                   </span>
                   <span className="mt-1 block truncate text-xs font-bold uppercase">{p.name}</span>
+                  <span className="block truncate text-[11px] font-bold text-[#c7a2ff]">
+                    ★ {traitOf(p.position, p.id).label}
+                  </span>
                   <span className="block truncate text-[10px] text-muted-foreground">
                     Potencial {potentialLabel(p)}
                   </span>

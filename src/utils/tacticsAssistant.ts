@@ -6,6 +6,8 @@
  * funções individuais e instruções da equipe — mais um relatório legível.
  */
 
+import { rolesForPlayer } from "./playerRoles";
+import { traitOf } from "./traits";
 import { playerOverall } from "./clubTactics";
 import { getFormation, tagPosition, positionFit, type FormationId } from "./formations";
 import type { MatchPlayer, MatchPositionGroup } from "./matchEngine";
@@ -233,6 +235,14 @@ export function generateBestTactics(
   // --- funções individuais
   const roles: Record<string, PlayerRoleId> = {};
   for (const p of squad) roles[p.id] = bestRole(p, M(p), mode);
+  // o titular usa a própria característica sempre que a vaga permite
+  starters.forEach((id, i) => {
+    const p = squad.find((q) => q.id === id);
+    if (!p?.position) return;
+    const trait = traitOf(p.position, p.id).id;
+    if (rolesForPlayer(p.group, formation.slots[i]?.tag).some((r) => r.id === trait))
+      roles[id] = trait;
+  });
 
   // --- instruções + bolas paradas
   const { id: strategyId, reason: strategyReason } = pickStrategy(squad, mode);
